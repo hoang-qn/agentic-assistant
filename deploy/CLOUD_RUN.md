@@ -80,6 +80,78 @@ Nếu Tavily đã được cấu hình, thêm `,TAVILY_API_KEY=agentic-demo-tavi
 giá trị của `--set-secrets`. Deploy từ source sử dụng Cloud Build và Artifact Registry;
 hãy theo dõi mức sử dụng của các dịch vụ đó cùng Cloud Run và Neon.
 
+## Bật CD bằng GitHub Actions
+
+Workflow `.github/workflows/ci.yml` chạy test trên mọi push và pull request. Job deploy
+chỉ chạy khi push lên `main`, test thành công và đã cấu hình hai GitHub Variables bên
+dưới. GitHub đăng nhập Google Cloud bằng Workload Identity Federation (OIDC), không cần
+lưu service-account key JSON trong GitHub.
+
+### 1. Tạo danh tính deployer và Workload Identity Federation
+
+Chạy một lần trong Terminal, thay `PROJECT_NUMBER` bằng project number của GCP
+(`355632411131` nếu vẫn là project `agentic-assistant-demo`):
+
+```bash
+PROJECT_ID=agentic-assistant-demo
+PROJECT_NUMBER=355632411131
+POOL_ID=github-actions
+PROVIDER_ID=github
+DEPLOYER=github-deployer
+
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+  --project="$PROJECT_ID"
+
+gcloud iam workload-identity-pools create "$POOL_ID" \
+  --project="$PROJECT_ID" --location=global \
+  --display-name="GitHub Actions deploys"
+
+gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
+  --project="$PROJECT_ID" --location=global --workload-identity-pool="$POOL_ID" \
+  --display-name="agentic-assistant main branch" \
+  --issuer-uri="https://token.actions.githubusercontent.com/" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository == 'hoang-qn/agentic-assistant' && assertion.ref == 'refs/heads/main'"
+
+gcloud iam service-accounts create "$DEPLOYER" \
+  --project="$PROJECT_ID" --display-name="GitHub Actions deployer"
+
+DEPLOYER_EMAIL="$DEPLOYER@$PROJECT_ID.iam.gserviceaccount.com"
+RUNTIME_EMAIL="agentic-demo@$PROJECT_ID.iam.gserviceaccount.com"
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$DEPLOYER_EMAIL" --role="roles/run.sourceDeveloper"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$DEPLOYER_EMAIL" --role="roles/serviceusage.serviceUsageConsumer"
+gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_EMAIL" \
+  --project="$PROJECT_ID" --member="serviceAccount:$DEPLOYER_EMAIL" \
+  --role="roles/iam.serviceAccountUser"
+gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER_EMAIL" \
+  --project="$PROJECT_ID" \
+  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID/attribute.repository/hoang-qn/agentic-assistant" \
+  --role="roles/iam.workloadIdentityUser"
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
+  --role="roles/run.builder"
+```
+
+Nếu pool hoặc provider đã tồn tại, bỏ qua lệnh tạo tương ứng. Nếu project number khác,
+dùng số hiển thị trong **Google Cloud Console → IAM & Admin → Settings**.
+
+### 2. Thêm GitHub Variables
+
+Trong GitHub, mở **Settings → Secrets and variables → Actions → Variables → New repository variable**.
+Thêm hai biến:
+
+- `GCP_WORKLOAD_IDENTITY_PROVIDER`: giá trị đầy đủ dạng
+  `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-actions/providers/github`
+- `GCP_DEPLOYER_SERVICE_ACCOUNT`: `github-deployer@agentic-assistant-demo.iam.gserviceaccount.com`
+
+Sau khi cấu hình, push lên `main`. GitHub Actions chạy test trước; nếu pass thì build source
+và deploy revision mới lên Cloud Run. Các environment variables và secrets đã cấu hình trên
+Cloud Run được giữ lại khi deploy.
+
 ## Kiểm tra sau khi deploy
 
 ```bash

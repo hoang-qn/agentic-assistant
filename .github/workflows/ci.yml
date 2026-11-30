@@ -29,3 +29,42 @@ jobs:
         run: uv run ruff check app tests scripts
       - name: Test
         run: uv run pytest -q
+
+  deploy:
+    name: Deploy to Cloud Run
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+      vars.GCP_DEPLOYER_SERVICE_ACCOUNT != ''
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: agentic-assistant-demo
+          source: .
+          project_id: agentic-assistant-demo
+          region: asia-southeast1
+          env_vars_update_strategy: merge
+          secrets_update_strategy: merge
+          flags: >-
+            --service-account=agentic-demo@agentic-assistant-demo.iam.gserviceaccount.com
+            --allow-unauthenticated
+            --min-instances=0
+            --max-instances=1
+            --concurrency=8
+            --cpu=1
+            --memory=2Gi
+            --timeout=300

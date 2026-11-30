@@ -417,6 +417,62 @@ class DocumentRepository:
         assert document is not None
         return document
 
+    def save_document_if_filename_missing(
+        self, extracted: dict[str, Any], data: bytes
+    ) -> dict[str, Any]:
+        """Atomically create one shared seed document, even during concurrent startup."""
+
+        self.initialize()
+        self.upload_dir.mkdir(parents=True, exist_ok=True)
+        document_id = uuid.uuid4().hex
+        storage_name = f"{document_id}{extracted['extension']}"
+        final_path = self.upload_dir / storage_name
+        temporary_path = self.upload_dir / f".{document_id}.upload"
+        timestamp = utc_now()
+        created = False
+        try:
+            with self._connection() as connection:
+                # Serialize the check-and-insert across app workers sharing SQLite.
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT * FROM documents WHERE filename = ? ORDER BY created_at, id LIMIT 1",
+                    (extracted["filename"],),
+                ).fetchone()
+                if row is not None:
+                    return self._public_row(row, include_pages=False)
+                with temporary_path.open("xb") as file:
+                    file.write(data)
+                temporary_path.replace(final_path)
+                connection.execute(
+                    """INSERT INTO documents
+                    (id, filename, storage_name, extension, media_type, size_bytes, status,
+                     page_count, pages_json, truncated, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)""",
+                    (
+                        document_id,
+                        extracted["filename"],
+                        storage_name,
+                        extracted["extension"],
+                        extracted["media_type"],
+                        extracted["size_bytes"],
+                        extracted["page_count"],
+                        json.dumps(extracted["pages"], ensure_ascii=False, separators=(",", ":")),
+                        int(extracted["truncated"]),
+                        timestamp,
+                        timestamp,
+                    ),
+                )
+                created = True
+        except Exception:
+            temporary_path.unlink(missing_ok=True)
+            final_path.unlink(missing_ok=True)
+            raise
+        if created:
+            document = self.get_document(document_id, include_pages=False)
+            assert document is not None
+            return document
+        raise RuntimeError("Seed document creation ended without a stored document.")
+
     def list_documents(self) -> list[dict[str, Any]]:
         self.initialize()
         with self._connection() as connection:

@@ -26,4 +26,4 @@ def ensure_sample_handbook(document_store: DocumentRepository) -> dict[str, str]
     extracted = extract_document(
         SAMPLE_HANDBOOK_FILENAME, contents, "text/markdown"
     )
-    return document_store.save_document(extracted, contents)
+    return document_store.save_document_if_filename_missing(extracted, contents)

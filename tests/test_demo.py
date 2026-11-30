@@ -1,6 +1,7 @@
 """Public demo must isolate visitors and bound billable chat calls."""
 
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +10,8 @@ from pydantic import ValidationError
 from app import agent
 from app.agent import AgentStreamEvent
 from app.config import Settings
-from app.documents import extract_document
+from app.demo_corpus import ensure_sample_handbook
+from app.documents import DocumentRepository, extract_document
 from app.main import create_app
 
 
@@ -18,6 +20,19 @@ def test_demo_requires_separate_data_and_gemini_key() -> None:
         Settings(_env_file=None, demo_mode=True, gemini_api_key=None)
     with pytest.raises(ValidationError, match="DATABASE_PATH"):
         Settings(_env_file=None, demo_mode=True, gemini_api_key="test-key")
+
+
+def test_demo_handbook_seed_is_safe_during_concurrent_startup(tmp_path) -> None:
+    repository = DocumentRepository(str(tmp_path / "demo.db"), str(tmp_path / "uploads"))
+    repository.initialize()
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        seeded = list(executor.map(lambda _: ensure_sample_handbook(repository), range(2)))
+
+    documents = repository.list_documents()
+    assert all(document is not None for document in seeded)
+    assert [document["filename"] for document in documents] == [
+        "sample_employee_handbook.md"
+    ]
 
 
 def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> None:
