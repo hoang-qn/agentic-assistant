@@ -1,0 +1,20 @@
+[Unit]
+Description=Agentic Assistant public demo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=agentic
+Group=agentic
+WorkingDirectory=/opt/agentic-assistant
+EnvironmentFile=/etc/agentic-assistant/demo.env
+ExecStart=/opt/agentic-assistant/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/agentic-assistant/data/demo
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

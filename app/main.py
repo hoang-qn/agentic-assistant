@@ -1,0 +1,835 @@
+"""FastAPI application for chat and persisted conversation history."""
+
+import asyncio
+import json
+import logging
+import re
+import secrets
+import sqlite3
+import time
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import BackgroundTasks, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    AuthenticationError,
+    RateLimitError,
+)
+from pydantic import BaseModel, Field, field_validator
+
+from app import agent
+from app.actions import ActionStore, approve_action
+from app.agent import MissingAPIKeyError, MissingGeminiAPIKeyError
+from app.browser import browser_sessions
+from app.config import Settings, gemini_chat_model_options, get_settings
+from app.demo import DemoStore, visitor_hash
+from app.demo_corpus import ensure_sample_handbook
+from app.documents import (
+    MAX_DOCUMENT_PREVIEW_CHARS,
+    DocumentProcessingError,
+    DocumentRepository,
+    extract_document,
+    sanitize_filename,
+)
+from app.mcp_integration import discover_tools, load_mcp_servers
+from app.memory import MemoryPayload, MemoryRepository, SensitiveMemoryError
+from app.observability import log_event, reset_request_id, set_request_id
+from app.rag import RagError, RagIndex, get_rag_index
+from app.skills import load_skills
+from app.storage import DEFAULT_CONVERSATION_TITLE, ConversationStore
+
+logger = logging.getLogger("agentic_assistant.chat")
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
+STATIC_DIR = Path(__file__).parent / "static"
+MAX_MESSAGE_LENGTH = 20_000
+
+
+class ChatRequest(BaseModel):
+    """One user message, its provider/model, and an optional conversation ID."""
+
+    message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    provider: Literal["cloud", "local", "gemini"] = "cloud"
+    model: str | None = Field(default=None, min_length=1, max_length=120)
+    conversation_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @field_validator("message")
+    @classmethod
+    def message_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message must contain at least one non-whitespace character.")
+        return value
+
+
+class CreateConversationRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("title")
+    @classmethod
+    def title_must_not_be_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Title must contain at least one non-whitespace character.")
+        return value.strip() if value is not None else value
+
+
+class RenameConversationRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+
+    @field_validator("title")
+    @classmethod
+    def title_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Title must contain at least one non-whitespace character.")
+        return value.strip()
+
+
+def encode_sse(event: str, payload: dict[str, Any]) -> str:
+    """Encode a named Server-Sent Event frame."""
+
+    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return f"event: {event}\ndata: {data}\n\n"
+
+
+def conversation_title(message: str) -> str:
+    """Build a compact default title from the first user message."""
+
+    title = " ".join(message.split())
+    if len(title) > 52:
+        title = f"{title[:51].rstrip()}…"
+    return title or DEFAULT_CONVERSATION_TITLE
+
+
+def public_conversation(conversation: dict[str, Any]) -> dict[str, Any]:
+    """Return conversation metadata without exposing its internal thread ID."""
+
+    return {
+        key: value
+        for key, value in conversation.items()
+        if key not in {"thread_id", "summary", "summary_through_message_id"}
+    }
+
+
+def public_error(error: Exception, provider: str = "cloud") -> tuple[str, str]:
+    """Map provider errors to safe, actionable UI messages."""
+
+    if isinstance(error, MissingGeminiAPIKeyError):
+        return (
+            "missing_gemini_api_key",
+            "Hãy thêm GEMINI_API_KEY vào file .env rồi khởi động lại ứng dụng.",
+        )
+    if isinstance(error, MissingAPIKeyError):
+        return (
+            "missing_api_key",
+            "Hãy cấu hình OPENAI_API_KEY trong file .env rồi khởi động lại ứng dụng.",
+        )
+    if isinstance(error, AuthenticationError):
+        if provider == "local":
+            return (
+                "invalid_local_api_key",
+                "vLLM từ chối khóa. Hãy kiểm tra VLLM_API_KEY và cấu hình server.",
+            )
+        if provider == "gemini":
+            return (
+                "invalid_gemini_api_key",
+                "Gemini từ chối API key. Hãy kiểm tra GEMINI_API_KEY trong file .env.",
+            )
+        return (
+            "invalid_api_key",
+            "OpenAI từ chối API key. Hãy kiểm tra OPENAI_API_KEY trong file .env.",
+        )
+    if isinstance(error, RateLimitError) or (
+        isinstance(error, APIStatusError) and error.status_code == 429
+    ):
+        if provider == "local":
+            return "local_busy", "vLLM đang bận hoặc giới hạn yêu cầu. Vui lòng thử lại sau."
+        if provider == "gemini":
+            return (
+                "gemini_rate_limited",
+                "Gemini đã chạm quota hoặc giới hạn tốc độ. Hãy thử lại sau.",
+            )
+        return "rate_limited", "OpenAI đang giới hạn yêu cầu. Vui lòng đợi một chút rồi thử lại."
+    if isinstance(error, APITimeoutError):
+        if provider == "local":
+            return (
+                "local_timeout",
+                "vLLM phản hồi quá thời gian chờ. Kiểm tra máy chạy model rồi thử lại.",
+            )
+        if provider == "gemini":
+            return "gemini_timeout", "Gemini phản hồi quá thời gian chờ. Vui lòng thử lại."
+        return "timeout", "OpenAI phản hồi quá thời gian chờ. Vui lòng thử lại."
+    if isinstance(error, APIConnectionError):
+        if provider == "local":
+            return (
+                "local_unavailable",
+                "Không kết nối được tới vLLM. Kiểm tra VLLM_BASE_URL và server.",
+            )
+        if provider == "gemini":
+            return (
+                "gemini_unavailable",
+                "Không kết nối được tới Gemini API. Kiểm tra mạng rồi thử lại.",
+            )
+        return "network_error", "Không thể kết nối tới OpenAI. Hãy kiểm tra mạng rồi thử lại."
+    if isinstance(error, APIStatusError) and error.status_code >= 500:
+        if provider == "local":
+            return "local_unavailable", "vLLM đang gặp sự cố. Kiểm tra server local rồi thử lại."
+        if provider == "gemini":
+            return "gemini_unavailable", "Gemini API đang gặp sự cố. Vui lòng thử lại sau."
+        return "provider_unavailable", "Dịch vụ OpenAI đang gặp sự cố. Vui lòng thử lại sau."
+    if (
+        isinstance(error, APIStatusError)
+        and error.status_code == 400
+        and provider == "local"
+        and "maximum context length" in str(getattr(error, "body", error)).lower()
+    ):
+        return (
+            "local_context_limit",
+            "Lịch sử vượt giới hạn ngữ cảnh của vLLM. Hãy bắt đầu cuộc trò chuyện mới "
+            "hoặc giảm MAX_CONTEXT_MESSAGES trong file .env.",
+        )
+    if isinstance(error, APIStatusError) and provider == "local":
+        return (
+            "local_model_error",
+            "vLLM từ chối yêu cầu. Kiểm tra VLLM_MODEL và chat template của model đã serve.",
+        )
+    if isinstance(error, APIStatusError) and provider == "gemini":
+        return (
+            "gemini_request_error",
+            "Gemini từ chối yêu cầu. Kiểm tra model Gemini và trạng thái quota của project.",
+        )
+    return "provider_error", "Không thể hoàn tất câu trả lời. Hãy kiểm tra cấu hình rồi thử lại."
+
+
+def index_document_in_background(
+    document_store: DocumentRepository,
+    rag_index: RagIndex,
+    document_id: str,
+) -> None:
+    """Index one uploaded document and persist only a safe failure message."""
+
+    try:
+        if not document_store.set_rag_status(document_id, "indexing"):
+            return
+        document = document_store.get_document(document_id, include_pages=True)
+        if document is None:
+            return
+        chunks = rag_index.index_document(document)
+        if not chunks:
+            raise RagError("The document contains no indexable text.")
+        updated = document_store.set_rag_status(document_id, "indexed")
+        if not updated:
+            rag_index.delete_document(document_id)
+        else:
+            log_event(
+                logger, logging.INFO, "rag.index", document_id=document_id,
+                status="indexed", chunks=len(chunks),
+            )
+    except Exception:
+        logger.exception("Could not index uploaded document %s", document_id)
+        document_store.set_rag_status(
+            document_id,
+            "error",
+            error="Không thể lập chỉ mục. Hãy thử lại hoặc kiểm tra cấu hình model embedding.",
+        )
+
+
+def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None = None) -> FastAPI:
+    """Build the application, allowing settings to be injected in tests."""
+
+    app_settings = settings or get_settings()
+    database_url = (
+        app_settings.database_url.get_secret_value() if app_settings.database_url else None
+    )
+    if database_url:
+        from app.postgres import PostgresConversationStore, PostgresDemoStore
+
+        conversation_store = PostgresConversationStore(database_url)
+        demo_store = PostgresDemoStore(database_url)
+    else:
+        conversation_store = ConversationStore(app_settings.database_path)
+        demo_store = DemoStore(app_settings.database_path) if app_settings.demo_mode else None
+    document_store = DocumentRepository(app_settings.database_path, app_settings.upload_dir)
+    document_index = rag_index or get_rag_index(app_settings)
+    memory_store = MemoryRepository(app_settings.database_path)
+    action_store = ActionStore(app_settings.database_path)
+
+    async def cleanup_expired_demo_conversations() -> None:
+        assert demo_store is not None
+        for conversation_id in await asyncio.to_thread(demo_store.expired_ids):
+            conversation = await conversation_store.get_conversation(conversation_id)
+            if conversation:
+                await agent.delete_conversation_checkpoint(
+                    str(conversation_store.database_path), conversation["thread_id"]
+                )
+                await conversation_store.delete_conversation(conversation_id)
+            await asyncio.to_thread(demo_store.remove_expired, conversation_id)
+
+    def demo_owner(request: Request) -> str:
+        return request.state.demo_owner
+
+    def require_demo_owner(request: Request, conversation_id: str) -> None:
+        if demo_store and not demo_store.owns(conversation_id, demo_owner(request)):
+            raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
+
+    def deny_public_demo() -> None:
+        if demo_store:
+            raise HTTPException(status_code=403, detail="Chức năng này không có trong bản demo.")
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):
+        application.state.document_index_tasks = set()
+        demo_cleanup_task = None
+        await conversation_store.initialize()
+        await asyncio.to_thread(document_store.initialize)
+        await asyncio.to_thread(memory_store.initialize)
+        await asyncio.to_thread(action_store.initialize)
+        if demo_store:
+            await asyncio.to_thread(demo_store.initialize)
+            # Seed a small fictional handbook; regular pending-document startup indexing
+            # below makes it searchable without enabling public uploads.
+            await asyncio.to_thread(ensure_sample_handbook, document_store)
+            await cleanup_expired_demo_conversations()
+
+            async def periodic_demo_cleanup() -> None:
+                while True:
+                    await asyncio.sleep(6 * 3600)
+                    try:
+                        await cleanup_expired_demo_conversations()
+                    except Exception:
+                        logger.exception("Could not clean up expired demo conversations")
+
+            demo_cleanup_task = asyncio.create_task(periodic_demo_cleanup())
+        pending = await asyncio.to_thread(
+            document_store.list_documents_by_rag_status, ("pending", "indexing")
+        )
+        for stored in pending:
+            if stored["rag_status"] == "indexing":
+                await asyncio.to_thread(document_store.set_rag_status, stored["id"], "pending")
+            task = asyncio.create_task(
+                asyncio.to_thread(
+                    index_document_in_background, document_store, document_index, stored["id"]
+                )
+            )
+            application.state.document_index_tasks.add(task)
+            task.add_done_callback(application.state.document_index_tasks.discard)
+        try:
+            yield
+        finally:
+            if demo_cleanup_task:
+                demo_cleanup_task.cancel()
+                await asyncio.gather(demo_cleanup_task, return_exceptions=True)
+            await browser_sessions.close_all()
+            if application.state.document_index_tasks:
+                await asyncio.gather(
+                    *application.state.document_index_tasks, return_exceptions=True
+                )
+
+    application = FastAPI(title=app_settings.app_name, lifespan=lifespan)
+    application.state.conversation_store = conversation_store
+    application.state.document_store = document_store
+    application.state.rag_index = document_index
+    application.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @application.middleware("http")
+    async def request_observability(request: Request, call_next):
+        supplied_id = request.headers.get("x-request-id", "")
+        request_id = supplied_id if _REQUEST_ID_PATTERN.fullmatch(supplied_id) else uuid.uuid4().hex
+        request.state.request_id = request_id
+        request_id_token = set_request_id(request_id)
+        started_at = time.monotonic()
+        response = None
+        try:
+            response = await call_next(request)
+            return response
+        finally:
+            status_code = response.status_code if response is not None else 500
+            route = request.scope.get("route")
+            route_path = getattr(route, "path", request.url.path)
+            log_event(
+                logger, logging.INFO, "http.request", request_id=request_id,
+                method=request.method, route=route_path, status=status_code,
+                duration_ms=round((time.monotonic() - started_at) * 1000),
+            )
+            if response is not None:
+                response.headers["X-Request-ID"] = request_id
+            reset_request_id(request_id_token)
+
+    if demo_store:
+        @application.middleware("http")
+        async def demo_visitor_cookie(request: Request, call_next):
+            path = request.url.path
+            if (
+                path.startswith("/api/actions")
+                or path.startswith("/api/mcp/")
+                or (path.startswith("/api/memories") and request.method != "GET")
+                or (path.startswith("/api/files") and request.method != "GET")
+            ):
+                return JSONResponse(
+                    {"detail": "Chức năng này không có trong bản demo."}, status_code=403
+                )
+            token = request.cookies.get("agentic_demo_visitor", "")
+            fresh = len(token) != 43 or any(
+                character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+                for character in token
+            )
+            if fresh:
+                token = secrets.token_urlsafe(32)
+            request.state.demo_owner = visitor_hash(token)
+            response = await call_next(request)
+            if fresh:
+                response.set_cookie(
+                    "agentic_demo_visitor", token, max_age=7 * 24 * 3600,
+                    secure=app_settings.demo_cookie_secure, httponly=True, samesite="lax",
+                )
+            return response
+
+    @application.get("/health", tags=["system"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @application.get("/api/config", tags=["system"])
+    async def public_config() -> dict[str, Any]:
+        return {
+            "demo_mode": app_settings.demo_mode,
+            "max_input_chars": app_settings.max_input_chars,
+            "max_upload_bytes": app_settings.max_upload_bytes,
+            "gemini_default_model": app_settings.gemini_model,
+            "gemini_models": gemini_chat_model_options(app_settings.gemini_model),
+        }
+
+    @application.get("/api/skills", tags=["skills"])
+    async def list_skills() -> list[dict[str, Any]]:
+        return [
+            {"name": skill.name, "description": skill.description, "triggers": skill.triggers}
+            for skill in load_skills(Path(app_settings.skills_dir))
+        ]
+
+    @application.get("/api/mcp/servers", tags=["integrations"])
+    async def list_mcp_server_tools() -> list[dict[str, Any]]:
+        deny_public_demo()
+        servers = load_mcp_servers(Path(app_settings.mcp_servers_file))
+        async def describe(server):
+            try:
+                return {"name": server.name, "transport": server.transport,
+                        "tools": await discover_tools(server), "status": "connected"}
+            except Exception as error:
+                return {"name": server.name, "transport": server.transport,
+                        "tools": [], "status": "unavailable", "error": type(error).__name__}
+        return list(await asyncio.gather(*(describe(server) for server in servers)))
+
+    @application.get("/api/actions", tags=["actions"])
+    async def list_pending_actions() -> list[dict[str, Any]]:
+        deny_public_demo()
+        return await asyncio.to_thread(action_store.list_actions)
+
+    @application.post("/api/actions/{action_id}/approve", tags=["actions"])
+    async def approve_pending_action(
+        action_id: str, x_agentic_approval: str = Header(default="")
+    ) -> dict[str, Any]:
+        deny_public_demo()
+        if x_agentic_approval != "yes":
+            raise HTTPException(status_code=403, detail="Approval header required.")
+        try:
+            return await approve_action(action_store, action_id, app_settings)
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.post("/api/actions/{action_id}/reject", tags=["actions"])
+    async def reject_pending_action(
+        action_id: str, x_agentic_approval: str = Header(default="")
+    ) -> dict[str, Any]:
+        deny_public_demo()
+        if x_agentic_approval != "yes":
+            raise HTTPException(status_code=403, detail="Approval header required.")
+        if not await asyncio.to_thread(action_store.reject, action_id):
+            raise HTTPException(status_code=409, detail="Action already handled or missing.")
+        return {"id": action_id, "status": "rejected"}
+
+    @application.get("/", include_in_schema=False)
+    async def chat_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
+
+    @application.get("/api/conversations", tags=["conversations"])
+    async def list_conversations(request: Request) -> list[dict[str, Any]]:
+        conversations = await conversation_store.list_conversations()
+        if demo_store:
+            owned = await asyncio.to_thread(demo_store.ids_for, demo_owner(request))
+            conversations = [item for item in conversations if item["id"] in owned]
+        return conversations
+
+    @application.post("/api/conversations", tags=["conversations"], status_code=201)
+    async def create_conversation(
+        request: Request,
+        payload: CreateConversationRequest | None = None,
+    ) -> dict[str, Any]:
+        if demo_store and not await asyncio.to_thread(
+            demo_store.consume_creation, demo_owner(request),
+            app_settings.demo_daily_conversations_per_visitor,
+            app_settings.demo_daily_conversations_total,
+        ):
+            raise HTTPException(status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay.")
+        title = payload.title if payload and payload.title else DEFAULT_CONVERSATION_TITLE
+        conversation = await conversation_store.create_conversation(title)
+        if demo_store:
+            await asyncio.to_thread(demo_store.assign, conversation["id"], demo_owner(request))
+        return public_conversation(conversation)
+
+    @application.get("/api/conversations/{conversation_id}/messages", tags=["conversations"])
+    async def get_conversation_messages(
+        conversation_id: str, request: Request
+    ) -> list[dict[str, Any]]:
+        require_demo_owner(request, conversation_id)
+        conversation = await conversation_store.get_conversation(conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
+        return await conversation_store.list_messages(conversation_id)
+
+    @application.post("/api/files", tags=["documents"], status_code=201)
+    async def upload_document(
+        background_tasks: BackgroundTasks,
+        file: UploadFile = File(...),  # noqa: B008
+    ) -> dict[str, Any]:
+        deny_public_demo()
+        try:
+            filename = sanitize_filename(file.filename)
+            contents = bytearray()
+            while chunk := await file.read(64 * 1024):
+                if len(contents) + len(chunk) > app_settings.max_upload_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=(
+                            f"Tệp vượt giới hạn {app_settings.max_upload_bytes} byte. "
+                            "Hãy chọn tệp nhỏ hơn."
+                        ),
+                    )
+                contents.extend(chunk)
+            extracted = await asyncio.to_thread(
+                extract_document,
+                filename,
+                bytes(contents),
+                file.content_type,
+            )
+            stored = await asyncio.to_thread(
+                document_store.save_document, extracted, bytes(contents)
+            )
+            background_tasks.add_task(
+                index_document_in_background, document_store, document_index, stored["id"]
+            )
+            return stored
+        except DocumentProcessingError as error:
+            raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+        finally:
+            await file.close()
+
+    @application.get("/api/files", tags=["documents"])
+    async def list_documents() -> list[dict[str, Any]]:
+        return await asyncio.to_thread(document_store.list_documents)
+
+    @application.get("/api/files/{document_id}", tags=["documents"])
+    async def get_document(document_id: str) -> dict[str, Any]:
+        document = await asyncio.to_thread(
+            document_store.get_document, document_id, include_pages=True
+        )
+        if document is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
+        content_parts = []
+        for page in document.pop("pages", []):
+            text = str(page.get("text", "")).strip()
+            if text:
+                page_number = page.get("page")
+                content_parts.append(f"[Trang {page_number}]\n{text}" if page_number else text)
+        content = "\n\n".join(content_parts)
+        document["extracted_text"] = content[:MAX_DOCUMENT_PREVIEW_CHARS]
+        document["preview_truncated"] = len(content) > MAX_DOCUMENT_PREVIEW_CHARS
+        return document
+
+    @application.post(
+        "/api/files/{document_id}/index",
+        tags=["documents"],
+        status_code=202,
+    )
+    async def reindex_document(
+        document_id: str,
+        background_tasks: BackgroundTasks,
+    ) -> dict[str, str]:
+        deny_public_demo()
+        document = await asyncio.to_thread(document_store.get_document, document_id)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
+        await asyncio.to_thread(document_store.set_rag_status, document_id, "pending")
+        background_tasks.add_task(
+            index_document_in_background, document_store, document_index, document_id
+        )
+        return {"id": document_id, "rag_status": "pending"}
+
+    @application.delete("/api/files/{document_id}", tags=["documents"], status_code=204)
+    async def delete_document(document_id: str) -> Response:
+        deny_public_demo()
+        document = await asyncio.to_thread(document_store.get_document, document_id)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
+        try:
+            await asyncio.to_thread(document_index.delete_document, document_id)
+        except RagError as error:
+            raise HTTPException(
+                status_code=503,
+                detail="Chưa xóa được mục lục tài liệu. Hãy thử lại.",
+            ) from error
+        deleted = await asyncio.to_thread(document_store.delete_document, document_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
+        return Response(status_code=204)
+
+    @application.get("/api/memories", tags=["memory"])
+    async def list_memories() -> list[dict[str, Any]]:
+        if demo_store:
+            return []
+        return await asyncio.to_thread(memory_store.list_memories)
+
+    @application.post("/api/memories", tags=["memory"], status_code=201)
+    async def create_memory(payload: MemoryPayload) -> dict[str, Any]:
+        deny_public_demo()
+        try:
+            return await asyncio.to_thread(
+                memory_store.upsert_memory, payload.key, payload.content, payload.category
+            )
+        except SensitiveMemoryError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @application.patch("/api/memories/{memory_id}", tags=["memory"])
+    async def update_memory(memory_id: str, payload: MemoryPayload) -> dict[str, Any]:
+        deny_public_demo()
+        try:
+            memory = await asyncio.to_thread(
+                memory_store.update_memory,
+                memory_id,
+                payload.key,
+                payload.content,
+                payload.category,
+            )
+        except sqlite3.IntegrityError as error:
+            raise HTTPException(
+                status_code=409, detail="Đã có một ghi nhớ khác dùng mã này."
+            ) from error
+        except SensitiveMemoryError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        if memory is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy ghi nhớ.")
+        return memory
+
+    @application.delete("/api/memories/{memory_id}", tags=["memory"], status_code=204)
+    async def delete_memory(memory_id: str) -> Response:
+        deny_public_demo()
+        if not await asyncio.to_thread(memory_store.delete_memory, memory_id):
+            raise HTTPException(status_code=404, detail="Không tìm thấy ghi nhớ.")
+        return Response(status_code=204)
+
+    @application.patch("/api/conversations/{conversation_id}", tags=["conversations"])
+    async def rename_conversation(
+        conversation_id: str,
+        payload: RenameConversationRequest,
+        request: Request,
+    ) -> dict[str, Any]:
+        require_demo_owner(request, conversation_id)
+        if not await conversation_store.rename_conversation(conversation_id, payload.title):
+            raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
+        conversation = await conversation_store.get_conversation(conversation_id)
+        assert conversation is not None
+        return public_conversation(conversation)
+
+    @application.delete(
+        "/api/conversations/{conversation_id}",
+        tags=["conversations"],
+        status_code=204,
+    )
+    async def delete_conversation(conversation_id: str, request: Request) -> Response:
+        require_demo_owner(request, conversation_id)
+        conversation = await conversation_store.get_conversation(conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
+        await agent.delete_conversation_checkpoint(
+            str(conversation_store.database_path), conversation["thread_id"]
+        )
+        await browser_sessions.close(conversation["thread_id"])
+        await asyncio.to_thread(action_store.reject_browser_thread, conversation["thread_id"])
+        await conversation_store.delete_conversation(conversation_id)
+        if demo_store:
+            await asyncio.to_thread(demo_store.remove, conversation_id, demo_owner(request))
+        return Response(status_code=204)
+
+    @application.post("/api/chat/stream", tags=["chat"])
+    async def chat_stream(payload: ChatRequest, request: Request) -> StreamingResponse:
+        if demo_store and payload.provider != "gemini":
+            raise HTTPException(status_code=403, detail="Bản demo chỉ sử dụng Gemini.")
+        if len(payload.message) > app_settings.max_input_chars:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Tin nhắn vượt giới hạn {app_settings.max_input_chars} ký tự. "
+                    "Hãy rút gọn hoặc tăng MAX_INPUT_CHARS trong .env."
+                ),
+            )
+        selected_model = payload.model if payload.provider == "gemini" else None
+        if payload.provider == "gemini":
+            selected_model = selected_model or app_settings.gemini_model
+            allowed_models = {
+                option["id"] for option in gemini_chat_model_options(app_settings.gemini_model)
+            }
+            if selected_model not in allowed_models:
+                raise HTTPException(status_code=422, detail="Model Gemini không được hỗ trợ.")
+        if demo_store and payload.conversation_id:
+            require_demo_owner(request, payload.conversation_id)
+        if demo_store and not await asyncio.to_thread(
+            demo_store.consume_chat, demo_owner(request),
+            app_settings.demo_daily_chats_per_visitor, app_settings.demo_daily_chats_total,
+        ):
+            raise HTTPException(status_code=429, detail="Đã hết lượt chat demo hôm nay.")
+        if demo_store and payload.conversation_id is None and not await asyncio.to_thread(
+            demo_store.consume_creation, demo_owner(request),
+            app_settings.demo_daily_conversations_per_visitor,
+            app_settings.demo_daily_conversations_total,
+        ):
+            raise HTTPException(status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay.")
+        conversation = (
+            await conversation_store.create_conversation()
+            if payload.conversation_id is None
+            else await conversation_store.get_conversation(payload.conversation_id)
+        )
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
+        if demo_store and payload.conversation_id is None:
+            await asyncio.to_thread(demo_store.assign, conversation["id"], demo_owner(request))
+
+        previous_messages = await conversation_store.list_messages(conversation["id"])
+        await conversation_store.set_title_from_first_message(
+            conversation["id"], conversation_title(payload.message)
+        )
+        user_message_id = await conversation_store.add_message(
+            conversation["id"], "user", payload.message, "complete"
+        )
+        assistant_message_id = await conversation_store.add_message(
+            conversation["id"], "assistant", "", "pending"
+        )
+        current_conversation = await conversation_store.get_conversation(conversation["id"])
+        assert current_conversation is not None
+
+        async def events() -> AsyncIterator[str]:
+            answer = ""
+            sources: list[dict[str, Any]] = []
+            yield encode_sse(
+                "ready",
+                {
+                    "status": "started",
+                    "provider": payload.provider,
+                    "conversation_id": conversation["id"],
+                    "title": current_conversation["title"],
+                },
+            )
+            try:
+                summary = conversation.get("summary", "")
+                summary_through = conversation.get("summary_through_message_id")
+                try:
+                    summary, summary_through = await agent.summarize_history_if_needed(
+                        payload.message,
+                        app_settings,
+                        payload.provider,
+                        previous_messages,
+                        existing_summary=summary,
+                        summarized_through_message_id=summary_through,
+                        model_name=selected_model,
+                    )
+                    if summary and summary_through:
+                        await conversation_store.update_summary(
+                            conversation["id"], summary, summary_through
+                        )
+                except Exception:
+                    logger.exception(
+                        "Could not update summary for conversation %s; "
+                        "continuing with the bounded recent context",
+                        conversation["id"],
+                    )
+                stream = agent.stream_conversation_response(
+                    payload.message,
+                    app_settings,
+                    payload.provider,
+                    thread_id=conversation["thread_id"],
+                    database_path=str(conversation_store.database_path),
+                    history=previous_messages,
+                    user_message_id=user_message_id,
+                    assistant_message_id=assistant_message_id,
+                    summary=summary,
+                    summarized_through_message_id=summary_through,
+                    model_name=selected_model,
+                )
+                async for token in stream:
+                    if isinstance(token, agent.AgentStreamEvent):
+                        if token.event == "token":
+                            answer += str(token.data.get("text", ""))
+                        elif token.event == "sources":
+                            sources = [
+                                source
+                                for source in token.data.get("sources", [])
+                                if isinstance(source, dict)
+                            ]
+                        yield encode_sse(token.event, token.data)
+                    else:
+                        answer += token
+                        yield encode_sse("token", {"text": token})
+                await conversation_store.finish_message(
+                    assistant_message_id,
+                    conversation["id"],
+                    answer,
+                    "complete",
+                    sources=sources,
+                )
+                yield encode_sse("done", {"status": "complete"})
+            except asyncio.CancelledError:
+                await asyncio.shield(
+                    conversation_store.finish_message(
+                        assistant_message_id,
+                        conversation["id"],
+                        answer,
+                        "interrupted",
+                        sources=sources,
+                    )
+                )
+                logger.info("Chat generation cancelled by the client")
+                raise
+            except Exception as error:
+                await conversation_store.finish_message(
+                    assistant_message_id,
+                    conversation["id"],
+                    answer,
+                    "error",
+                    sources=sources,
+                )
+                code, message = public_error(error, payload.provider)
+                if isinstance(error, MissingAPIKeyError) and payload.provider == "cloud":
+                    logger.warning("Chat request rejected because OPENAI_API_KEY is missing")
+                elif isinstance(error, MissingGeminiAPIKeyError):
+                    logger.warning("Chat request rejected because GEMINI_API_KEY is missing")
+                else:
+                    logger.exception(
+                        "Chat request via %s provider failed (%s)", payload.provider, code
+                    )
+                yield encode_sse("error", {"code": code, "message": message})
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache, no-transform",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    return application
+
+
+app = create_app()

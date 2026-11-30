@@ -61,6 +61,11 @@ cover/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
+data/
+data/*.db
+data/*.db-*
+data/uploads/
+data/chroma/
 
 # Flask stuff:
 instance/
@@ -99,7 +104,7 @@ ipython_config.py
 #   Similar to Pipfile.lock, it is generally recommended to include uv.lock in version control.
 #   This is especially recommended for binary packages to ensure reproducibility, and is more
 #   commonly ignored for libraries.
-# uv.lock
+# Keep uv.lock in version control so dependency resolution is reproducible.
 
 # poetry
 #   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
@@ -151,6 +156,10 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
+config/mcp_servers.json
+.playwright-browsers/
 .envrc
 .venv
 env/
@@ -218,3 +227,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local deployment credentials (never commit or upload as build context).
+.secrets/
+*.pem
+*.key
+credentials.json
+service-account*.json

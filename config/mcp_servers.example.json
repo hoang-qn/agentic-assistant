@@ -1,0 +1,17 @@
+[
+  {
+    "name": "local_example",
+    "transport": "stdio",
+    "command": "python",
+    "args": ["path/to/server.py"],
+    "allowed_tools": ["search"],
+    "read_only_tools": ["search"]
+  },
+  {
+    "name": "remote_example",
+    "transport": "http",
+    "url": "https://your-server.example/mcp",
+    "allowed_tools": ["search"],
+    "read_only_tools": ["search"]
+  }
+]

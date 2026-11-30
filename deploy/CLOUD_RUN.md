@@ -1,0 +1,107 @@
+# Deploy bản demo công khai lên Cloud Run + Neon
+
+Bản deploy này chạy ứng dụng ở chế độ giới hạn `DEMO_MODE`. Neon lưu cuộc trò chuyện,
+lịch sử tin nhắn, quyền sở hữu phiên khách và hạn mức sử dụng hằng ngày. Ngữ cảnh của
+model được dựng lại từ lịch sử đã lưu mỗi khi có yêu cầu. Bản demo có một sổ tay nhân sự
+giả lập được đóng gói trong image và lập chỉ mục khi instance khởi động; nội dung và Chroma
+được tạo lại trên ổ đĩa tạm. Tải tệp mới lên, ghi nhớ và các hành động bị tắt. Không đưa
+tài liệu riêng tư vào image của container.
+
+## Trước khi deploy
+
+1. Tạo một project PostgreSQL trên Neon. Lưu connection string **pooled**, có
+   `sslmode=require`, thành một dòng trong `.secrets/neon-url`. Giữ kín URL này và nên
+   dùng một database riêng cho bản demo.
+2. Chuẩn bị Gemini API key. Tavily API key là tùy chọn, chỉ cần nếu muốn bật tìm kiếm web.
+3. Cài Google Cloud CLI, đăng nhập, chọn project GCP có billing và chạy:
+   `gcloud config set project YOUR_PROJECT_ID`.
+4. Bật các API Cloud Run, Cloud Build, Artifact Registry và Secret Manager:
+
+   ```bash
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
+     artifactregistry.googleapis.com secretmanager.googleapis.com
+   ```
+
+## Tạo secrets
+
+Các lệnh dưới đây đọc Neon URL từ `.secrets/neon-url` (tệp này đã được Git bỏ qua) và
+nhập Gemini key mà không hiện key trên màn hình. Không đặt key vào `--set-env-vars` hay
+đưa key lên Git.
+
+```bash
+IFS= read -r NEON_URL < .secrets/neon-url
+printf %s "$NEON_URL" | gcloud secrets create agentic-demo-database-url \
+  --replication-policy=automatic --data-file=-
+unset NEON_URL
+
+read -rs 'GEMINI_KEY?Nhập Gemini API key: '; echo
+printf %s "$GEMINI_KEY" | gcloud secrets create agentic-demo-gemini-key \
+  --replication-policy=automatic --data-file=-
+unset GEMINI_KEY
+```
+
+Cú pháp `read -rs 'TÊN?lời nhắc'` dùng cho zsh. Nếu secret đã tồn tại, thay
+`gcloud secrets create TÊN` bằng `gcloud secrets versions add TÊN` và giữ nguyên
+`--data-file=-`. Nếu bật Tavily, tạo thêm secret `agentic-demo-tavily-key` theo cách tương tự.
+
+Tạo service account riêng và chỉ cấp quyền đọc các secrets cần dùng:
+
+```bash
+PROJECT_ID=$(gcloud config get-value project)
+gcloud iam service-accounts create agentic-demo --display-name='Agentic demo'
+for SECRET in agentic-demo-database-url agentic-demo-gemini-key; do
+  gcloud secrets add-iam-policy-binding "$SECRET" \
+    --member="serviceAccount:agentic-demo@$PROJECT_ID.iam.gserviceaccount.com" \
+    --role=roles/secretmanager.secretAccessor
+done
+```
+
+Nếu dùng Tavily, cấp cùng quyền trên secret `agentic-demo-tavily-key`.
+
+## Deploy
+
+Chạy lệnh từ thư mục gốc của repository. Khi deploy từ source, Cloud Run sẽ dùng
+Dockerfile trong project. Quá trình build có thể mất vài phút vì ứng dụng có các thư
+viện xử lý tài liệu và truy xuất dữ liệu. Nếu Docker đang chạy trên máy, bạn có thể
+kiểm tra image trước bằng `docker build -t agentic-assistant-demo .`.
+
+```bash
+gcloud run deploy agentic-assistant-demo --source . \
+  --region asia-southeast1 \
+  --service-account="agentic-demo@$(gcloud config get-value project).iam.gserviceaccount.com" \
+  --allow-unauthenticated \
+  --min-instances=0 --max-instances=1 --concurrency=8 \
+  --cpu=1 --memory=2Gi --timeout=300 \
+  --set-env-vars='DEMO_MODE=true,DEMO_COOKIE_SECURE=true,DEMO_DAILY_CHATS_PER_VISITOR=5,DEMO_DAILY_CHATS_TOTAL=50,DEMO_DAILY_CONVERSATIONS_PER_VISITOR=5,DEMO_DAILY_CONVERSATIONS_TOTAL=50,DATABASE_PATH=/tmp/agentic-demo/app.db,UPLOAD_DIR=/tmp/agentic-demo/uploads,RAG_STORE_DIR=/tmp/agentic-demo/chroma,GEMINI_MODEL=gemini-3.1-flash-lite,RAG_RERANK_ENABLED=false' \
+  --set-secrets='DATABASE_URL=agentic-demo-database-url:latest,GEMINI_API_KEY=agentic-demo-gemini-key:latest'
+```
+
+Nếu Tavily đã được cấu hình, thêm `,TAVILY_API_KEY=agentic-demo-tavily-key:latest` vào
+giá trị của `--set-secrets`. Deploy từ source sử dụng Cloud Build và Artifact Registry;
+hãy theo dõi mức sử dụng của các dịch vụ đó cùng Cloud Run và Neon.
+
+## Kiểm tra sau khi deploy
+
+```bash
+URL=$(gcloud run services describe agentic-assistant-demo \
+  --region asia-southeast1 --format='value(status.url)')
+curl -fsS "$URL/health"
+curl -fsS "$URL/api/config"
+```
+
+Mở `$URL` trên trình duyệt và gửi một tin nhắn ngắn bằng Gemini. Hỏi về sổ tay mẫu, chẳng
+hạn “Nhân viên mới cần hoàn thành khóa học nào và trong thời hạn bao lâu?”. Lần lập chỉ mục
+đầu có thể mất thêm thời gian để tải model embedding. Tải lại trang để kiểm tra cuộc trò
+chuyện còn được lưu. Mở một phiên trình duyệt khác để xác nhận phiên đó không xem được cuộc
+trò chuyện của khách trước. Nếu đã cấu hình Tavily, thử một câu hỏi cần tìm kiếm web. Nếu
+ứng dụng không khởi động hoặc yêu cầu bị lỗi, xem log bằng lệnh:
+
+```bash
+gcloud run services logs read agentic-assistant-demo --region asia-southeast1 --limit=50
+```
+
+Không dán Neon URL hay API key vào log hoặc tin nhắn hỗ trợ.
+
+Container lắng nghe trên cổng `$PORT` do Cloud Run cung cấp. Hệ thống tệp trong container
+chỉ là tạm thời; chỉ dữ liệu cuộc trò chuyện demo và hạn mức được lưu ở Neon còn tồn tại
+khi Cloud Run thay thế instance.

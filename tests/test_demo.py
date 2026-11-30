@@ -1,0 +1,105 @@
+"""Public demo must isolate visitors and bound billable chat calls."""
+
+from collections.abc import AsyncIterator
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from app import agent
+from app.agent import AgentStreamEvent
+from app.config import Settings
+from app.documents import extract_document
+from app.main import create_app
+
+
+def test_demo_requires_separate_data_and_gemini_key() -> None:
+    with pytest.raises(ValidationError, match="GEMINI_API_KEY"):
+        Settings(_env_file=None, demo_mode=True, gemini_api_key=None)
+    with pytest.raises(ValidationError, match="DATABASE_PATH"):
+        Settings(_env_file=None, demo_mode=True, gemini_api_key="test-key")
+
+
+def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> None:
+    async def fake_summary(*_args, **_kwargs):
+        return "", None
+
+    async def fake_stream(*_args, **_kwargs) -> AsyncIterator[AgentStreamEvent]:
+        yield AgentStreamEvent("token", {"text": "Chào bạn"})
+
+    monkeypatch.setattr(agent, "summarize_history_if_needed", fake_summary)
+    monkeypatch.setattr(agent, "stream_conversation_response", fake_stream)
+    settings = Settings(
+        _env_file=None,
+        demo_mode=True,
+        demo_cookie_secure=False,
+        gemini_api_key="test-key",
+        database_path=str(tmp_path / "demo.db"),
+        upload_dir=str(tmp_path / "uploads"),
+        rag_store_dir=str(tmp_path / "chroma"),
+        demo_daily_chats_per_visitor=1,
+        demo_daily_chats_total=2,
+        demo_daily_conversations_per_visitor=1,
+    )
+    class FakeRagIndex:
+        def __init__(self):
+            self.indexed = []
+
+        def index_document(self, document):
+            self.indexed.append(document["filename"])
+            return [object()]
+
+    rag_index = FakeRagIndex()
+    app = create_app(settings, rag_index=rag_index)
+    with TestClient(app) as first, TestClient(app) as second:
+        assert first.get("/").status_code == 200
+        assert second.get("/").status_code == 200
+        conversation = first.post("/api/conversations", json={}).json()
+        conversation_id = conversation["id"]
+        assert len(first.get("/api/conversations").json()) == 1
+        assert first.post("/api/conversations", json={}).status_code == 429
+        assert second.get("/api/conversations").json() == []
+        assert second.get(f"/api/conversations/{conversation_id}/messages").status_code == 404
+        assert second.delete(f"/api/conversations/{conversation_id}").status_code == 404
+        assert second.post(
+            "/api/chat/stream",
+            json={"message": "Hello", "provider": "gemini", "conversation_id": conversation_id},
+        ).status_code == 404
+        assert first.post(
+            "/api/chat/stream", json={"message": "Hello", "provider": "local"}
+        ).status_code == 403
+        assert first.post(
+            "/api/chat/stream",
+            json={"message": "Hello", "provider": "gemini", "conversation_id": conversation_id},
+        ).status_code == 200
+        assert first.post(
+            "/api/chat/stream", json={"message": "Again", "provider": "gemini"}
+        ).status_code == 429
+        assert first.get("/api/actions").status_code == 403
+        sample_docs = first.get("/api/files").json()
+        assert [item["filename"] for item in sample_docs] == [
+            "sample_employee_handbook.md"
+        ]
+        sample = extract_document("sample.txt", b"Public sample", "text/plain")
+        stored = app.state.document_store.save_document(sample, b"Public sample")
+        app.state.document_store.set_rag_status(stored["id"], "indexed")
+        assert stored["id"] in {
+            item["id"] for item in first.get("/api/files").json()
+        }
+        assert second.get(f"/api/files/{stored['id']}").json()["extracted_text"] == "Public sample"
+        assert first.post(
+            "/api/actions/fake/approve", headers={"X-Agentic-Approval": "yes"}
+        ).status_code == 403
+        assert first.post("/api/files", files={"file": ("a.txt", b"content")}).status_code == 403
+        assert first.post(
+            "/api/memories", json={"key": "test", "content": "test", "category": "other"}
+        ).status_code == 403
+        assert second.post(
+            "/api/chat/stream", json={"message": "Hello", "provider": "gemini"}
+        ).status_code == 200
+        with TestClient(app) as third:
+            third.get("/")
+            assert third.post(
+                "/api/chat/stream", json={"message": "Hello", "provider": "gemini"}
+            ).status_code == 429
+    assert rag_index.indexed == ["sample_employee_handbook.md"]

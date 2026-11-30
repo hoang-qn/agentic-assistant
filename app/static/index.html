@@ -1,0 +1,2143 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f7fa" />
+    <meta
+      name="description"
+      content="Agentic Assistant — trợ lý AI trò chuyện bằng tiếng Việt và nhiều ngôn ngữ."
+    />
+    <title>Agentic Assistant</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #f5f7fa;
+        --surface: #ffffff;
+        --surface-muted: #f0f3f7;
+        --ink: #1d2735;
+        --ink-soft: #667386;
+        --line: #e4e9f0;
+        --accent: #26735f;
+        --accent-hover: #1f614f;
+        --accent-soft: #e8f4ef;
+        --danger: #ad443d;
+        --shadow: 0 18px 60px rgb(31 47 68 / 8%);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse at 50% -25%, rgb(216 235 227 / 70%), transparent 48rem),
+          var(--page);
+      }
+
+      button, textarea { font: inherit; }
+
+      button:focus-visible, textarea:focus-visible {
+        outline: 3px solid rgb(38 115 95 / 28%);
+        outline-offset: 2px;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: 245px minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        width: min(100%, 1280px);
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        margin: 0 auto;
+        padding: 0 24px;
+        column-gap: 24px;
+        overflow: hidden;
+      }
+
+      .sidebar {
+        grid-column: 1;
+        grid-row: 1 / 4;
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+        gap: 16px;
+        padding: 20px 12px 16px 0;
+        border-right: 1px solid rgb(218 226 235 / 75%);
+        overflow: hidden;
+      }
+
+      .new-chat-button {
+        display: flex;
+        width: 100%;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border: 1px solid #cfe4da;
+        border-radius: 12px;
+        color: var(--accent);
+        background: rgb(255 255 255 / 82%);
+        font-size: 13px;
+        font-weight: 650;
+        cursor: pointer;
+      }
+
+      .new-chat-button:hover:not(:disabled) { background: var(--accent-soft); }
+      .new-chat-button:disabled { cursor: wait; opacity: 0.55; }
+      .new-chat-button svg { width: 16px; height: 16px; }
+
+      .temporary-chat-button {
+        border-color: #e3e8ef;
+        color: #536276;
+        background: rgb(255 255 255 / 55%);
+      }
+
+      .temporary-chat-button:hover:not(:disabled) {
+        border-color: #cbd5e1;
+        background: white;
+      }
+
+      .sidebar-heading {
+        padding: 0 8px;
+        color: var(--ink-soft);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .action-panel { display: flex; min-height: 0; max-height: 30vh; flex-direction: column; gap: 8px; }
+      .action-panel[hidden] { display: none; }
+      .action-card { padding: 8px; border: 1px solid #e5d7c8; border-radius: 9px; background: #fffdfb; }
+      .action-card button { margin: 2px 4px 2px 0; border: 1px solid #cfe4da; border-radius: 7px; background: white; color: #236a53; cursor: pointer; }
+
+      .conversation-list {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+        flex-direction: column;
+        gap: 5px;
+        overflow-y: auto;
+        scrollbar-color: #c7d2dd transparent;
+        scrollbar-width: thin;
+      }
+
+      .document-panel {
+        display: flex;
+        max-height: 38vh;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 130px;
+      }
+      .memory-panel { display: flex; max-height: 25vh; min-height: 125px; flex-direction: column; gap: 7px; }
+      .memory-heading-row { display: flex; align-items: center; justify-content: space-between; }
+      .memory-add { width: 23px; height: 23px; border: 1px solid #d8e4dd; border-radius: 7px; color: #426455; background: white; cursor: pointer; }
+      .memory-privacy, .memory-status { margin: 0; color: #758295; font-size: 9px; line-height: 1.4; }
+      .memory-list { display: flex; min-height: 0; flex-direction: column; gap: 5px; overflow-y: auto; scrollbar-width: thin; }
+      .memory-card { padding: 7px; border: 1px solid #e5ebe7; border-radius: 9px; background: rgb(255 255 255 / 66%); }
+      .memory-category { margin: 0 0 4px; color: #527365; font-size: 9px; font-weight: 700; text-transform: uppercase; }
+      .memory-content { margin: 0; color: #475467; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+      .memory-card-meta { margin: 4px 0 0; color: #8793a2; font-size: 9px; }
+      .memory-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 5px; }
+      .memory-dialog { width: min(440px, calc(100vw - 28px)); padding: 0; border: 1px solid #dce5e0; border-radius: 15px; color: var(--ink); box-shadow: 0 18px 60px rgb(30 45 60 / 24%); }
+      .memory-dialog::backdrop { background: rgb(24 38 48 / 38%); backdrop-filter: blur(3px); }
+      .memory-form { display: grid; gap: 12px; padding: 19px; }
+      .memory-form h2 { margin: 0 0 2px; font-size: 16px; }
+      .memory-form label { display: grid; gap: 5px; color: #667386; font-size: 11px; }
+      .memory-form input, .memory-form select, .memory-form textarea { width: 100%; padding: 9px; border: 1px solid #dce5e0; border-radius: 8px; color: var(--ink); background: white; font: inherit; font-size: 12px; }
+      .memory-form textarea { min-height: 90px; resize: vertical; }
+      .memory-form-actions { display: flex; justify-content: flex-end; gap: 7px; }
+      .document-upload-button, .document-action {
+        padding: 7px 9px;
+        border: 1px solid #d8e4dd;
+        border-radius: 8px;
+        color: #426455;
+        background: #fff;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .document-upload-button:disabled, .document-action:disabled { cursor: wait; opacity: 0.55; }
+      .document-list {
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+        gap: 5px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+      .document-empty { margin: 0; padding: 2px 4px; color: #8793a2; font-size: 10px; line-height: 1.5; }
+      .document-card { padding: 7px; border: 1px solid #e5ebe7; border-radius: 9px; background: rgb(255 255 255 / 66%); }
+      .document-name { display: block; width: 100%; overflow: hidden; border: 0; color: #334155; background: transparent; font-size: 11px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+      .document-meta { margin: 4px 0 0; color: #7b8795; font-size: 9px; }
+      .document-card-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 5px; }
+      .document-action { padding: 4px 7px; font-size: 9px; }
+      .document-dialog { width: min(760px, calc(100vw - 28px)); max-height: 85vh; padding: 0; border: 1px solid #dce5e0; border-radius: 15px; color: var(--ink); box-shadow: 0 18px 60px rgb(30 45 60 / 24%); }
+      .document-dialog::backdrop { background: rgb(24 38 48 / 38%); backdrop-filter: blur(3px); }
+      .document-dialog-content { display: grid; max-height: 85vh; grid-template-rows: auto auto 1fr; }
+      .document-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 17px 19px 10px; }
+      .document-dialog-title { margin: 0; font-size: 15px; font-weight: 680; overflow-wrap: anywhere; }
+      .document-dialog-meta { margin: 5px 0 0; color: #7a8794; font-size: 11px; }
+      .document-dialog-close { width: 30px; height: 30px; border: 1px solid #e0e7e3; border-radius: 9px; background: #fff; cursor: pointer; }
+      .document-dialog-text { overflow: auto; margin: 0; padding: 14px 19px 20px; border-top: 1px solid #edf0ee; color: #344256; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+      .conversation-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px;
+        min-width: 0;
+        padding: 3px;
+        border: 1px solid transparent;
+        border-radius: 11px;
+      }
+
+      .conversation-item:hover { background: rgb(255 255 255 / 70%); }
+      .conversation-item.active { border-color: #d7e8df; background: var(--accent-soft); }
+
+      .conversation-open {
+        min-width: 0;
+        padding: 8px 7px;
+        overflow: hidden;
+        border: 0;
+        color: var(--ink);
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .conversation-title {
+        display: block;
+        overflow: hidden;
+        font-size: 12px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .conversation-date {
+        display: block;
+        margin-top: 3px;
+        color: var(--ink-soft);
+        font-size: 10px;
+      }
+
+      .conversation-actions { display: flex; gap: 1px; }
+      .conversation-action {
+        padding: 5px 4px;
+        border: 0;
+        border-radius: 6px;
+        color: var(--ink-soft);
+        background: transparent;
+        font-size: 10px;
+        cursor: pointer;
+      }
+
+      .conversation-action:hover { color: var(--ink); background: white; }
+      .conversation-action:disabled { cursor: wait; opacity: 0.5; }
+
+      .history-empty {
+        padding: 5px 8px;
+        color: var(--ink-soft);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .topbar {
+        grid-column: 2;
+        grid-row: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 76px;
+        border-bottom: 1px solid rgb(218 226 235 / 75%);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        border-radius: 12px;
+        color: white;
+        background: linear-gradient(145deg, #348b72, #1d614e);
+        box-shadow: 0 5px 14px rgb(38 115 95 / 22%);
+      }
+
+      .brand-mark svg { width: 20px; height: 20px; }
+      .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+      .brand-note { margin-top: 2px; color: var(--ink-soft); font-size: 11px; }
+
+      .topbar-actions { display: flex; align-items: center; gap: 12px; }
+
+      .temporary-indicator {
+        padding: 6px 9px;
+        border: 1px solid #ead9ad;
+        border-radius: 999px;
+        color: #735c25;
+        background: #fff8e7;
+        font-size: 11px;
+        line-height: 1.3;
+      }
+
+      .connection-state {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--ink-soft);
+        font-size: 12px;
+      }
+
+      .connection-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #4c9b78;
+        box-shadow: 0 0 0 3px rgb(76 155 120 / 12%);
+      }
+
+      .icon-button {
+        display: inline-grid;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        place-items: center;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        color: var(--ink-soft);
+        background: transparent;
+        cursor: pointer;
+        transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+      }
+
+      .icon-button:hover:not(:disabled) {
+        border-color: var(--line);
+        color: var(--ink);
+        background: white;
+      }
+
+      .icon-button:disabled { cursor: not-allowed; opacity: 0.45; }
+      .icon-button svg { width: 17px; height: 17px; }
+
+      main {
+        grid-column: 2;
+        grid-row: 2;
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .chat-log {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 48px 10px 24px;
+        scrollbar-color: #c7d2dd transparent;
+        scrollbar-width: thin;
+      }
+
+      .welcome {
+        display: flex;
+        max-width: 640px;
+        flex-direction: column;
+        align-items: center;
+        margin: 8vh auto 36px;
+        text-align: center;
+        animation: rise-in 500ms ease both;
+      }
+
+      .welcome[hidden] { display: none; }
+
+      .welcome-orb {
+        display: grid;
+        width: 62px;
+        height: 62px;
+        margin-bottom: 22px;
+        place-items: center;
+        border: 1px solid #d4e8df;
+        border-radius: 20px;
+        color: var(--accent);
+        background: linear-gradient(145deg, #f7fcf9, #e4f2eb);
+        box-shadow: 0 12px 34px rgb(47 112 87 / 12%);
+      }
+
+      .welcome-orb svg { width: 29px; height: 29px; }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(27px, 4vw, 38px);
+        font-weight: 650;
+        letter-spacing: -0.045em;
+      }
+
+      .welcome-copy {
+        max-width: 440px;
+        margin: 12px 0 25px;
+        color: var(--ink-soft);
+        font-size: 15px;
+        line-height: 1.65;
+      }
+
+      .suggestions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 9px;
+      }
+
+      .suggestion {
+        padding: 9px 13px;
+        border: 1px solid #e1e7ed;
+        border-radius: 999px;
+        color: #526174;
+        background: rgb(255 255 255 / 72%);
+        cursor: pointer;
+        font-size: 12px;
+        transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+      }
+
+      .suggestion:hover {
+        transform: translateY(-1px);
+        border-color: #bdd7ca;
+        background: #fff;
+      }
+
+      .message-list { width: min(100%, 760px); margin: 0 auto; }
+
+      .message {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 13px;
+        margin: 0 0 27px;
+        animation: rise-in 220ms ease both;
+      }
+
+      .avatar {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        color: #526174;
+        background: #fff;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .message[data-role="assistant"] .avatar {
+        border-color: #d7e9df;
+        color: var(--accent);
+        background: #eaf5ef;
+      }
+
+      .message[data-role="user"] {
+        grid-template-columns: minmax(0, 1fr) 34px;
+      }
+
+      .message[data-role="user"] .avatar {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .message[data-role="user"] .message-body {
+        grid-column: 1;
+        grid-row: 1;
+        width: fit-content;
+        max-width: 100%;
+        justify-self: end;
+        text-align: right;
+      }
+
+      .message[data-role="user"] .message-content { text-align: left; }
+
+      .message-body { min-width: 0; padding: 5px 0 0; }
+
+      .message-label {
+        margin-bottom: 7px;
+        color: #536174;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .message-content {
+        color: #263244;
+        font-size: 14px;
+        line-height: 1.72;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+
+      .tool-activity {
+        margin: 0 0 7px;
+        color: #758295;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .message[data-role="user"] .message-content {
+        display: inline-block;
+        max-width: 100%;
+        padding: 11px 14px;
+        border: 1px solid #e5eaf0;
+        border-radius: 15px 4px 15px 15px;
+        background: #fff;
+        box-shadow: 0 3px 12px rgb(36 53 72 / 3%);
+      }
+
+      .message-content p { margin: 0 0 0.8em; }
+      .message-content p:last-child { margin-bottom: 0; }
+      .message-content h1, .message-content h2, .message-content h3,
+      .message-content h4, .message-content h5, .message-content h6 {
+        margin: 1.05em 0 0.45em;
+        font-size: 1.08em;
+        font-weight: 680;
+        letter-spacing: -0.02em;
+      }
+
+      .message-content ul, .message-content ol { margin: 0.35em 0 0.9em; padding-left: 1.45em; }
+      .message-content li { margin: 0.2em 0; }
+      .message-content blockquote {
+        margin: 0.7em 0;
+        padding: 2px 0 2px 13px;
+        border-left: 3px solid #c6ded2;
+        color: #627183;
+      }
+
+      .message-content pre {
+        overflow-x: auto;
+        margin: 0.7em 0;
+        padding: 13px 15px;
+        border: 1px solid #e2e8ed;
+        border-radius: 11px;
+        color: #e8eff5;
+        background: #24313e;
+        font-size: 12px;
+        line-height: 1.6;
+        white-space: pre;
+      }
+
+      .message-content code {
+        padding: 0.12em 0.38em;
+        border-radius: 5px;
+        color: #33594c;
+        background: #edf4f0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+      }
+
+      .message-content pre code { padding: 0; color: inherit; background: transparent; }
+      .message-content a { color: #236d59; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+      .message-sources {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid #e8edf0;
+        color: #607080;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .message-sources[hidden] { display: none; }
+      .message-sources h4 { margin: 0 0 6px; color: #536174; font-size: 12px; }
+      .message-sources ol { margin: 0; padding-left: 20px; }
+      .message-sources li { margin: 5px 0; padding-left: 2px; }
+      .message-sources a { color: #236d59; text-underline-offset: 2px; }
+      .message-source-snippet {
+        display: -webkit-box;
+        margin-top: 2px;
+        overflow: hidden;
+        color: #758295;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+
+      .message-error {
+        margin: 10px 0 0;
+        padding: 10px 12px;
+        border: 1px solid #f1d9d6;
+        border-radius: 9px;
+        color: var(--danger);
+        background: #fff8f7;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .typing-indicator { display: flex; align-items: center; gap: 5px; height: 22px; }
+      .typing-indicator span {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #8c9aab;
+        animation: typing 1.15s infinite ease-in-out;
+      }
+      .typing-indicator span:nth-child(2) { animation-delay: 120ms; }
+      .typing-indicator span:nth-child(3) { animation-delay: 240ms; }
+
+      .composer-wrap { grid-column: 2; grid-row: 3; padding: 0 0 15px; }
+
+      .composer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        width: min(100%, 760px);
+        margin: 0 auto;
+        padding: 12px 14px 11px;
+        border: 1px solid #dce3ea;
+        border-radius: 17px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+        transition: border-color 160ms ease, box-shadow 160ms ease;
+      }
+
+      .composer:focus-within {
+        border-color: #accdbd;
+        box-shadow: 0 18px 60px rgb(31 47 68 / 8%), 0 0 0 3px rgb(38 115 95 / 7%);
+      }
+
+      .document-file-input { display: none; }
+      .composer-toolbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .composer-toolbar-spacer { flex: 1; }
+      .attach-button {
+        display: grid;
+        width: 35px;
+        height: 35px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 1px solid #e1e8e5;
+        border-radius: 12px;
+        color: #526477;
+        background: #fff;
+        cursor: pointer;
+      }
+      .attach-button:hover:not(:disabled), .composer.drag-over .attach-button {
+        border-color: #accdbd;
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+      .attach-button:disabled { cursor: wait; opacity: 0.5; }
+      .attach-button svg { width: 18px; height: 18px; }
+      .document-status { width: min(100%, 760px); margin: 5px auto 0; color: #758295; font-size: 11px; }
+      .document-status:empty { display: none; }
+
+      .model-controls {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0;
+        min-width: 0;
+      }
+
+      .provider-select,
+      .model-select {
+        max-width: min(100%, 170px);
+        padding: 5px 9px;
+        border: 1px solid #e3e9ef;
+        border-radius: 8px;
+        color: #425266;
+        background: #f8fafb;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .provider-select:disabled,
+      .model-select:disabled { cursor: not-allowed; opacity: 0.6; }
+
+      .composer textarea {
+        display: block;
+        width: 100%;
+        min-height: 38px;
+        max-height: 200px;
+        padding: 3px 1px;
+        resize: none;
+        border: 0;
+        outline: 0;
+        color: var(--ink);
+        background: transparent;
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      .composer textarea::placeholder { color: #8b97a7; }
+
+      .provider-hint {
+        margin: 9px 0 0;
+        color: #7d8999;
+        font-size: 11px;
+        text-align: center;
+      }
+
+      .send-button {
+        display: grid;
+        width: 35px;
+        height: 35px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 0;
+        border-radius: 12px;
+        color: #fff;
+        background: var(--accent);
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgb(38 115 95 / 18%);
+        transition: background 140ms ease, transform 140ms ease, opacity 140ms ease;
+      }
+
+      .send-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-hover); }
+      .send-button:disabled { cursor: not-allowed; opacity: 0.45; box-shadow: none; }
+      .send-button svg { width: 17px; height: 17px; }
+
+      .composer-hint {
+        margin: 10px 0 0;
+        color: #8b96a5;
+        font-size: 11px;
+        text-align: center;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @keyframes rise-in {
+        from { opacity: 0; transform: translateY(7px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @keyframes typing {
+        0%, 60%, 100% { opacity: 0.38; transform: translateY(0); }
+        30% { opacity: 1; transform: translateY(-3px); }
+      }
+
+      @media (max-width: 600px) {
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto auto minmax(0, 1fr) auto;
+          padding: 0 15px;
+          column-gap: 0;
+        }
+        .sidebar {
+          grid-column: 1;
+          grid-row: 1;
+          min-height: 0;
+          max-height: 260px;
+          overflow-y: auto;
+          gap: 8px;
+          padding: 10px 0;
+          border-right: 0;
+          border-bottom: 1px solid rgb(218 226 235 / 75%);
+        }
+        .new-chat-button { min-height: 36px; }
+        .temporary-indicator { max-width: 190px; text-align: center; }
+        .conversation-list {
+          flex-direction: row;
+          flex: 0 0 82px;
+          overflow-x: auto;
+          overflow-y: hidden;
+        }
+        .conversation-item {
+          min-width: 190px;
+          max-width: 230px;
+          align-self: flex-start;
+        }
+        .topbar { grid-column: 1; grid-row: 2; min-height: 66px; }
+        main { grid-column: 1; grid-row: 3; }
+        .composer-wrap { grid-column: 1; grid-row: 4; }
+        .connection-state { display: none; }
+        .chat-log { padding: 25px 0 16px; }
+        .welcome { margin-top: 9vh; }
+        .welcome-copy { font-size: 14px; }
+        .message { grid-template-columns: 29px minmax(0, 1fr); gap: 10px; margin-bottom: 22px; }
+        .message[data-role="user"] { grid-template-columns: minmax(0, 1fr) 29px; }
+        .avatar { width: 28px; height: 28px; border-radius: 9px; }
+        .composer { padding: 10px; }
+        .composer-toolbar { gap: 6px; }
+        .provider-select, .model-select { max-width: min(100%, 145px); }
+        .composer-wrap { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar" aria-label="Lịch sử hội thoại">
+        <button id="new-chat-button" class="new-chat-button" type="button">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          Cuộc trò chuyện mới
+        </button>
+        <button id="temporary-chat-button" class="new-chat-button temporary-chat-button" type="button" title="Cuộc trò chuyện này sẽ bị xóa khi tải lại trang">
+          Cuộc trò chuyện tạm thời
+        </button>
+        <section id="action-panel" class="action-panel" aria-label="Thao tác cần phê duyệt" hidden>
+          <div class="sidebar-heading">Cần phê duyệt</div>
+          <div id="action-list" class="document-list"></div>
+        </section>
+        <div class="sidebar-heading">Gần đây</div>
+        <nav id="conversation-list" class="conversation-list" aria-label="Các cuộc trò chuyện">
+          <p class="history-empty">Đang tải lịch sử…</p>
+        </nav>
+        <section class="document-panel" aria-label="Tài liệu đã tải lên">
+          <div class="sidebar-heading">Tài liệu</div>
+          <div id="document-list" class="document-list" aria-live="polite">
+            <p class="document-empty">Đang tải tài liệu…</p>
+          </div>
+        </section>
+        <section class="memory-panel" aria-label="Ghi nhớ dài hạn">
+          <div class="memory-heading-row">
+            <div class="sidebar-heading">Ghi nhớ</div>
+            <button id="memory-add-button" class="memory-add" type="button" aria-label="Thêm ghi nhớ">+</button>
+          </div>
+          <p class="memory-privacy">Lưu trên máy này. Khi dùng Cloud, ghi nhớ liên quan được gửi kèm prompt.</p>
+          <p id="memory-status" class="memory-status" role="status" aria-live="polite"></p>
+          <div id="memory-list" class="memory-list" aria-live="polite"><p class="document-empty">Đang tải ghi nhớ…</p></div>
+        </section>
+      </aside>
+
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Agentic Assistant, trang chủ">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 3.5 14.1 9.9 20.5 12l-6.4 2.1L12 20.5l-2.1-6.4L3.5 12l6.4-2.1L12 3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+              <path d="m19 3 .7 2.3L22 6l-2.3.7L19 9l-.7-2.3L16 6l2.3-.7L19 3Z" fill="currentColor" />
+            </svg>
+          </span>
+          <span>
+            <span class="brand-name">Agentic Assistant</span>
+            <span class="brand-note">Trợ lý AI của bạn</span>
+          </span>
+        </a>
+        <div class="topbar-actions">
+          <span id="temporary-indicator" class="temporary-indicator" role="status" aria-live="polite" hidden>Cuộc trò chuyện tạm thời · sẽ xóa khi tải lại trang</span>
+          <span class="connection-state"><span class="connection-dot"></span> Sẵn sàng trò chuyện</span>
+        </div>
+      </header>
+
+      <main>
+        <section id="chat-log" class="chat-log" aria-label="Tin nhắn">
+          <div id="welcome" class="welcome">
+            <div class="welcome-orb" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M12 3.5 14.1 9.9 20.5 12l-6.4 2.1L12 20.5l-2.1-6.4L3.5 12l6.4-2.1L12 3.5Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" />
+                <path d="m18.8 3 .6 2.1 2.1.6-2.1.6-.6 2.1-.6-2.1-2.1-.6 2.1-.6.6-2.1Z" fill="currentColor" />
+              </svg>
+            </div>
+            <h1>Mình có thể giúp gì?</h1>
+            <p class="welcome-copy">Đặt câu hỏi, cùng suy nghĩ về một ý tưởng, hoặc bắt đầu với một gợi ý bên dưới.</p>
+            <div class="suggestions" aria-label="Gợi ý câu hỏi">
+              <button class="suggestion" type="button" data-prompt="Giải thích một khái niệm phức tạp thật dễ hiểu">Giải thích một khái niệm</button>
+              <button class="suggestion" type="button" data-prompt="Giúp mình lên kế hoạch cho tuần này">Lên kế hoạch</button>
+              <button class="suggestion" type="button" data-prompt="Gợi ý một ý tưởng sáng tạo cho dự án mới">Gợi ý ý tưởng</button>
+            </div>
+          </div>
+          <div id="message-list" class="message-list"></div>
+        </section>
+      </main>
+
+      <footer class="composer-wrap">
+        <form id="chat-form" class="composer">
+          <input id="document-file-input" class="document-file-input" type="file" accept=".pdf,.docx,.txt,.md" multiple>
+          <label class="sr-only" for="message-input">Tin nhắn của bạn</label>
+          <textarea id="message-input" name="message" rows="1" maxlength="3000" placeholder="Nhắn tin cho Agentic Assistant..." autocomplete="off" required></textarea>
+          <div class="composer-toolbar">
+            <button id="document-attach-button" class="attach-button" type="button" aria-label="Đính kèm tài liệu" title="Đính kèm tài liệu">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.5 12.5 14.7 6.3a3.2 3.2 0 0 1 4.5 4.5l-8.7 8.7a5 5 0 0 1-7.1-7.1l8.1-8.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+            <div class="composer-toolbar-spacer"></div>
+            <div class="model-controls">
+              <label class="sr-only" for="provider-select">Chọn nơi chạy mô hình</label>
+              <select id="provider-select" class="provider-select" name="provider">
+                <option value="cloud">Cloud · OpenAI</option>
+                <option value="gemini">Cloud · Gemini</option>
+                <option value="local" selected>Local · vLLM</option>
+              </select>
+              <label class="sr-only" for="gemini-model-select">Chọn model Gemini</label>
+              <select id="gemini-model-select" class="model-select" name="model" aria-label="Model Gemini" hidden></select>
+            </div>
+            <button id="send-button" class="send-button" type="submit" aria-label="Gửi tin nhắn" title="Gửi tin nhắn" disabled>
+              <svg id="send-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <svg id="stop-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:none">
+                <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+        </form>
+        <p id="document-status" class="document-status" role="status" aria-live="polite"></p>
+        <p id="provider-hint" class="provider-hint"></p>
+        <p class="composer-hint">Enter để gửi · Shift + Enter để xuống dòng</p>
+        <p id="status-message" class="sr-only" role="status" aria-live="polite"></p>
+      </footer>
+    </div>
+
+    <dialog id="document-dialog" class="document-dialog" aria-labelledby="document-dialog-title">
+      <div class="document-dialog-content">
+        <header class="document-dialog-header">
+          <div>
+            <h2 id="document-dialog-title" class="document-dialog-title"></h2>
+            <p id="document-dialog-meta" class="document-dialog-meta"></p>
+          </div>
+          <button id="document-dialog-close" class="document-dialog-close" type="button" aria-label="Đóng xem trước">×</button>
+        </header>
+        <pre id="document-dialog-text" class="document-dialog-text"></pre>
+      </div>
+    </dialog>
+
+    <dialog id="memory-dialog" class="memory-dialog" aria-labelledby="memory-dialog-title">
+      <form id="memory-form" class="memory-form">
+        <h2 id="memory-dialog-title">Ghi nhớ</h2>
+        <label>Mã ghi nhớ
+          <input id="memory-key" name="key" maxlength="80" pattern="[a-z][a-z0-9_.-]*" required>
+        </label>
+        <label>Loại
+          <select id="memory-category" name="category">
+            <option value="preference">Sở thích</option>
+            <option value="fact">Thông tin</option>
+            <option value="project">Dự án</option>
+            <option value="context">Ngữ cảnh</option>
+          </select>
+        </label>
+        <label>Nội dung
+          <textarea id="memory-content" name="content" maxlength="1000" required></textarea>
+        </label>
+        <div class="memory-form-actions">
+          <button id="memory-cancel-button" class="document-action" type="button">Hủy</button>
+          <button class="document-upload-button" type="submit">Lưu</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      async function refreshActions() {
+        const response = await fetch("/api/actions");
+        if (!response.ok) return;
+        const actions = (await response.json()).slice(0, 8);
+        const panel = document.querySelector("#action-panel");
+        const list = document.querySelector("#action-list");
+        panel.hidden = actions.length === 0;
+        list.replaceChildren();
+        for (const action of actions) {
+          const card = document.createElement("div");
+          card.className = "action-card";
+          const title = document.createElement("strong");
+          const statusLabel = {
+            proposed: "Chờ phê duyệt", completed: "Đã thực hiện",
+            rejected: "Đã từ chối", failed: "Không thực hiện", uncertain: "Chưa xác nhận được"
+          }[action.status] || action.status;
+          title.textContent = `${action.kind.replaceAll("_", " ")} · ${statusLabel}`;
+          const preview = document.createElement("pre");
+          let resultText = action.result;
+          if (action.status === "completed") {
+            try { resultText = JSON.stringify(JSON.parse(action.result), null, 2); } catch (_) {}
+          }
+          preview.textContent = action.status === "completed"
+            ? resultText
+            : JSON.stringify(action.preview, null, 2);
+          preview.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:180px;overflow:auto";
+          const approve = document.createElement("button");
+          approve.type = "button";
+          approve.textContent = "Phê duyệt";
+          const reject = document.createElement("button");
+          reject.type = "button";
+          reject.textContent = "Từ chối";
+          for (const [button, decision] of [[approve, "approve"], [reject, "reject"]]) {
+            button.addEventListener("click", async () => {
+              approve.disabled = reject.disabled = true;
+              try {
+                const result = await fetch(`/api/actions/${encodeURIComponent(action.id)}/${decision}`, {
+                  method: "POST", headers: { "X-Agentic-Approval": "yes" }
+                });
+                const body = await result.json();
+                if (!result.ok || ["uncertain", "failed"].includes(body.status)) {
+                  alert(body.message || body.detail || "Không xác nhận được kết quả.");
+                }
+              } catch (_) { alert("Không kết nối được với ứng dụng."); }
+              await refreshActions();
+            });
+          }
+          card.append(title, preview);
+          if (action.status === "proposed") card.append(approve, reject);
+          list.append(card);
+        }
+      }
+      const form = document.querySelector("#chat-form");
+      const input = document.querySelector("#message-input");
+      const sendButton = document.querySelector("#send-button");
+      const sendIcon = document.querySelector("#send-icon");
+      const stopIcon = document.querySelector("#stop-icon");
+      const newChatButton = document.querySelector("#new-chat-button");
+      const temporaryChatButton = document.querySelector("#temporary-chat-button");
+      const temporaryIndicator = document.querySelector("#temporary-indicator");
+      const conversationList = document.querySelector("#conversation-list");
+      const documentFileInput = document.querySelector("#document-file-input");
+      const documentAttachButton = document.querySelector("#document-attach-button");
+      const composer = document.querySelector("#chat-form");
+      const documentList = document.querySelector("#document-list");
+      const documentStatus = document.querySelector("#document-status");
+      const documentDialog = document.querySelector("#document-dialog");
+      const documentDialogTitle = document.querySelector("#document-dialog-title");
+      const documentDialogMeta = document.querySelector("#document-dialog-meta");
+      const documentDialogText = document.querySelector("#document-dialog-text");
+      const memoryList = document.querySelector("#memory-list");
+      const memoryStatus = document.querySelector("#memory-status");
+      const memoryDialog = document.querySelector("#memory-dialog");
+      const memoryForm = document.querySelector("#memory-form");
+      const memoryDialogTitle = document.querySelector("#memory-dialog-title");
+      const memoryKeyInput = document.querySelector("#memory-key");
+      const memoryCategoryInput = document.querySelector("#memory-category");
+      const memoryContentInput = document.querySelector("#memory-content");
+      const providerSelect = document.querySelector("#provider-select");
+      const geminiModelSelect = document.querySelector("#gemini-model-select");
+      const providerHint = document.querySelector("#provider-hint");
+      const welcome = document.querySelector("#welcome");
+      const messageList = document.querySelector("#message-list");
+      const chatLog = document.querySelector("#chat-log");
+      const statusMessage = document.querySelector("#status-message");
+      let activeController = null;
+      let isSending = false;
+      let isUploadingDocuments = false;
+      let documentStatusTimer = null;
+      let documentStatusPollCount = 0;
+      let currentConversationId = null;
+      let currentConversationIsTemporary = false;
+      let demoMode = false;
+      const temporaryConversationStorageKey = "agentic-assistant.temporary-conversation-ids";
+      const geminiModelStorageKey = "agentic-assistant.gemini-model";
+
+      function getTemporaryConversationIds() {
+        try {
+          const stored = JSON.parse(sessionStorage.getItem(temporaryConversationStorageKey) || "[]");
+          return Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveTemporaryConversationIds(ids) {
+        try {
+          sessionStorage.setItem(temporaryConversationStorageKey, JSON.stringify([...new Set(ids)]));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function rememberTemporaryConversation(id) {
+        return saveTemporaryConversationIds([...getTemporaryConversationIds(), id]);
+      }
+
+      function forgetTemporaryConversation(id) {
+        saveTemporaryConversationIds(getTemporaryConversationIds().filter((storedId) => storedId !== id));
+      }
+
+      function isTemporaryConversation(id) {
+        return Boolean(id) && getTemporaryConversationIds().includes(id);
+      }
+
+      function updateTemporaryIndicator() {
+        temporaryIndicator.hidden = !currentConversationIsTemporary;
+      }
+
+      function setBusy(busy) {
+        isSending = busy;
+        sendButton.dataset.mode = busy ? "stop" : "send";
+        sendButton.setAttribute("aria-label", busy ? "Dừng tạo câu trả lời" : "Gửi tin nhắn");
+        sendButton.title = busy ? "Dừng tạo câu trả lời" : "Gửi tin nhắn";
+        sendIcon.style.display = busy ? "none" : "block";
+        stopIcon.style.display = busy ? "block" : "none";
+        sendButton.disabled = !busy && !input.value.trim();
+        providerSelect.disabled = busy || demoMode;
+        geminiModelSelect.disabled = busy || demoMode;
+        newChatButton.disabled = busy;
+        temporaryChatButton.disabled = busy;
+        conversationList.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
+        if (busy) statusMessage.textContent = "Đang tạo câu trả lời";
+        else if (statusMessage.textContent === "Đang tạo câu trả lời") statusMessage.textContent = "";
+      }
+
+      function updateProviderHint() {
+        const hints = {
+          cloud: "Cloud: tin nhắn được gửi tới OpenAI.",
+          gemini: `Gemini: ${geminiModelSelect.selectedOptions[0]?.textContent || "chọn model"}. Cần GEMINI_API_KEY trong .env.`,
+          local: "Local: tin nhắn được gửi tới server vLLM đã cấu hình.",
+        };
+        geminiModelSelect.hidden = providerSelect.value !== "gemini";
+        providerHint.textContent = hints[providerSelect.value] || hints.cloud;
+      }
+
+      function configureGeminiModels(publicConfig) {
+        const models = Array.isArray(publicConfig.gemini_models) ? publicConfig.gemini_models : [];
+        geminiModelSelect.replaceChildren();
+        for (const model of models) {
+          if (!model || typeof model.id !== "string" || typeof model.label !== "string") continue;
+          const option = document.createElement("option");
+          option.value = model.id;
+          option.textContent = model.label;
+          geminiModelSelect.append(option);
+        }
+        let savedModel = "";
+        try { savedModel = localStorage.getItem(geminiModelStorageKey) || ""; } catch (_) {}
+        const availableIds = models.map((model) => model?.id).filter((id) => typeof id === "string");
+        geminiModelSelect.value = availableIds.includes(savedModel)
+          ? savedModel
+          : publicConfig.gemini_default_model;
+        updateProviderHint();
+      }
+
+      function configureDemoMode(publicConfig) {
+        demoMode = Boolean(publicConfig.demo_mode);
+        if (!demoMode) return;
+        providerSelect.value = "gemini";
+        geminiModelSelect.value = publicConfig.gemini_default_model;
+        providerSelect.disabled = true;
+        geminiModelSelect.disabled = true;
+        documentAttachButton.style.display = "none";
+        documentFileInput.disabled = true;
+        document.querySelector(".memory-panel").style.display = "none";
+        document.querySelector(".brand-note").textContent = "Bản demo công khai";
+        documentStatus.textContent = "Bản demo: mỗi khách có lịch sử riêng; giới hạn lượt chat mỗi ngày.";
+        updateProviderHint();
+        providerHint.textContent = "Bản demo đang dùng Gemini.";
+      }
+
+      function scrollToLatest() {
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }
+
+      function createMessage(role, text = "") {
+        const message = document.createElement("article");
+        message.className = "message";
+        message.dataset.role = role;
+
+        const avatar = document.createElement("div");
+        avatar.className = "avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = role === "assistant" ? "S" : "B";
+
+        const body = document.createElement("div");
+        body.className = "message-body";
+        const label = document.createElement("div");
+        label.className = "message-label";
+        label.textContent = role === "assistant" ? "Agentic Assistant" : "Bạn";
+
+        const content = document.createElement("div");
+        content.className = "message-content";
+        content.textContent = text;
+        const sources = document.createElement("section");
+        sources.className = "message-sources";
+        sources.hidden = true;
+        const sourceHeading = document.createElement("h4");
+        sourceHeading.textContent = "Nguồn tham khảo";
+        const sourceList = document.createElement("ol");
+        sources.append(sourceHeading, sourceList);
+        body.append(label, content, sources);
+        message.append(avatar, body);
+        messageList.append(message);
+        welcome.hidden = true;
+        scrollToLatest();
+        return { message, body, content, sources };
+      }
+
+      function renderSources(container, sources) {
+        if (!container || !Array.isArray(sources)) return;
+        const list = container.querySelector("ol");
+        if (!list) return;
+        list.replaceChildren();
+        for (const source of sources) {
+          if (!source || typeof source.title !== "string" || typeof source.url !== "string") continue;
+          let url;
+          try { url = new URL(source.final_url || source.url, window.location.origin); } catch (_) { continue; }
+          const documentId = typeof source.document_id === "string" && /^[0-9a-f]{32}$/.test(source.document_id)
+            ? source.document_id
+            : null;
+          const isDocumentSource = documentId
+            && url.origin === window.location.origin
+            && url.pathname === `/api/files/${documentId}`;
+          if (!isDocumentSource && !["http:", "https:"].includes(url.protocol)) continue;
+          const item = document.createElement("li");
+          const link = document.createElement("a");
+          link.href = url.href;
+          if (isDocumentSource) {
+            link.addEventListener("click", (event) => {
+              event.preventDefault();
+              const pageNumber = Number.parseInt(url.hash.slice("#page=".length), 10);
+              void openDocument(documentId, Number.isInteger(pageNumber) ? pageNumber : undefined);
+            });
+          } else {
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+          }
+          const number = Number.isInteger(source.citation_number) ? `[${source.citation_number}] ` : "";
+          const shortTitle = source.title.length > 110
+            ? `${source.title.slice(0, 107).trimEnd()}…`
+            : source.title;
+          link.textContent = `${number}${shortTitle}`;
+          link.title = source.title;
+          item.append(link);
+          const sourceDate = source.published_date || source.retrieved_at || source.last_modified;
+          if (typeof sourceDate === "string" && sourceDate) {
+            const date = document.createElement("span");
+            const parsedDate = new Date(sourceDate);
+            const dateLabel = Number.isNaN(parsedDate.getTime())
+              ? sourceDate.slice(0, 10)
+              : new Intl.DateTimeFormat(undefined, {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                  timeZone: "UTC",
+                }).format(parsedDate);
+            date.textContent = ` · ${dateLabel}`;
+            item.append(date);
+          }
+          if (typeof source.snippet === "string" && source.snippet) {
+            const snippet = document.createElement("div");
+            snippet.className = "message-source-snippet";
+            const shortSnippet = source.snippet.trim();
+            snippet.textContent = shortSnippet.length > 160
+              ? `${shortSnippet.slice(0, 157).trimEnd()}…`
+              : shortSnippet;
+            item.append(snippet);
+          }
+          list.append(item);
+        }
+        container.hidden = list.childElementCount === 0;
+      }
+
+      function addMessageError(body, text) {
+        const note = document.createElement("p");
+        note.className = "message-error";
+        note.textContent = text;
+        body.append(note);
+        scrollToLatest();
+      }
+
+      function appendInline(parent, source) {
+        const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
+        let cursor = 0;
+        for (const match of source.matchAll(pattern)) {
+          const token = match[0];
+          const start = match.index;
+          if (start > cursor) parent.append(document.createTextNode(source.slice(cursor, start)));
+
+          if (token.startsWith("`")) {
+            const code = document.createElement("code");
+            code.textContent = token.slice(1, -1);
+            parent.append(code);
+          } else if (token.startsWith("**")) {
+            const strong = document.createElement("strong");
+            strong.textContent = token.slice(2, -2);
+            parent.append(strong);
+          } else if (token.startsWith("~~")) {
+            const strike = document.createElement("del");
+            strike.textContent = token.slice(2, -2);
+            parent.append(strike);
+          } else if (token.startsWith("*") || token.startsWith("_")) {
+            const emphasis = document.createElement("em");
+            emphasis.textContent = token.slice(1, -1);
+            parent.append(emphasis);
+          } else {
+            const linkParts = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+            let safeUrl = null;
+            try {
+              const candidate = new URL(linkParts[2].trim(), window.location.href);
+              if (["http:", "https:", "mailto:"].includes(candidate.protocol)) safeUrl = candidate.href;
+            } catch (_) { /* Display the link as text if its URL is invalid. */ }
+            if (safeUrl) {
+              const link = document.createElement("a");
+              link.href = safeUrl;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = linkParts[1];
+              parent.append(link);
+            } else {
+              parent.append(document.createTextNode(linkParts[1]));
+            }
+          }
+          cursor = start + token.length;
+        }
+        if (cursor < source.length) parent.append(document.createTextNode(source.slice(cursor)));
+      }
+
+      function renderMarkdown(container, markdown) {
+        const lines = String(markdown).replace(/\r/g, "").split("\n");
+        const fragment = document.createDocumentFragment();
+        let index = 0;
+        const isBlockStart = (line) => /^(\s{0,3}#{1,6}\s|\s{0,3}```|\s{0,3}~~~|\s{0,3}>|\s*([-*+]\s+|\d+[.)]\s+))/.test(line);
+
+        while (index < lines.length) {
+          const line = lines[index];
+          if (!line.trim()) { index += 1; continue; }
+
+          const fence = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+          if (fence) {
+            const marker = fence[1];
+            const codeLines = [];
+            index += 1;
+            while (index < lines.length && !new RegExp(`^\\s{0,3}${marker[0]}{${marker.length},}\\s*$`).test(lines[index])) {
+              codeLines.push(lines[index]);
+              index += 1;
+            }
+            if (index < lines.length) index += 1;
+            const pre = document.createElement("pre");
+            const code = document.createElement("code");
+            code.textContent = codeLines.join("\n");
+            pre.append(code);
+            fragment.append(pre);
+            continue;
+          }
+
+          const heading = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+          if (heading) {
+            const element = document.createElement(`h${heading[1].length}`);
+            appendInline(element, heading[2]);
+            fragment.append(element);
+            index += 1;
+            continue;
+          }
+
+          if (/^\s{0,3}>/.test(line)) {
+            const quote = document.createElement("blockquote");
+            while (index < lines.length && /^\s{0,3}>/.test(lines[index])) {
+              const paragraph = document.createElement("p");
+              appendInline(paragraph, lines[index].replace(/^\s{0,3}>\s?/, ""));
+              quote.append(paragraph);
+              index += 1;
+            }
+            fragment.append(quote);
+            continue;
+          }
+
+          const firstListItem = /^\s{0,3}([-*+]|\d+[.)])\s+(.+)$/.exec(line);
+          if (firstListItem) {
+            const ordered = /^\d/.test(firstListItem[1]);
+            const list = document.createElement(ordered ? "ol" : "ul");
+            if (ordered) {
+              const startNumber = Number.parseInt(firstListItem[1], 10);
+              if (startNumber > 1) list.start = startNumber;
+            }
+            while (index < lines.length) {
+              if (!lines[index].trim()) {
+                let nextItemIndex = index + 1;
+                while (nextItemIndex < lines.length && !lines[nextItemIndex].trim()) {
+                  nextItemIndex += 1;
+                }
+                const nextItem = /^\s{0,3}([-*+]|\d+[.)])\s+(.+)$/.exec(
+                  lines[nextItemIndex] || ""
+                );
+                if (nextItem && /^\d/.test(nextItem[1]) === ordered) {
+                  index = nextItemIndex;
+                  continue;
+                }
+                break;
+              }
+              const item = /^\s{0,3}([-*+]|\d+[.)])\s+(.+)$/.exec(lines[index]);
+              if (!item || /^\d/.test(item[1]) !== ordered) break;
+              const li = document.createElement("li");
+              appendInline(li, item[2]);
+              list.append(li);
+              index += 1;
+            }
+            fragment.append(list);
+            continue;
+          }
+
+          const paragraphLines = [line];
+          index += 1;
+          while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index])) {
+            paragraphLines.push(lines[index]);
+            index += 1;
+          }
+          const paragraph = document.createElement("p");
+          paragraphLines.forEach((paragraphLine, lineIndex) => {
+            if (lineIndex) paragraph.append(document.createElement("br"));
+            appendInline(paragraph, paragraphLine);
+          });
+          fragment.append(paragraph);
+        }
+
+        container.replaceChildren(fragment);
+      }
+
+      function frameToEvent(frame) {
+        let event = "message";
+        const data = [];
+        for (const line of frame.split(/\r?\n/)) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+        }
+        if (data.length === 0) return null;
+        try { return { event, data: JSON.parse(data.join("\n")) }; }
+        catch (_) { return { event, data: { message: data.join("\n") } }; }
+      }
+
+      async function readValidationError(response) {
+        try {
+          const body = await response.json();
+          if (typeof body.detail === "string") return body.detail;
+          const first = Array.isArray(body.detail) ? body.detail[0] : null;
+          if (first?.type === "string_too_long") return "Tin nhắn quá dài. Hãy rút gọn rồi thử lại.";
+          if (first?.type === "value_error") return "Tin nhắn không được để trống.";
+          return first?.msg || "Yêu cầu không hợp lệ. Hãy kiểm tra lại tin nhắn.";
+        } catch (_) {
+          return "Không gửi được tin nhắn. Vui lòng thử lại.";
+        }
+      }
+
+      async function apiJSON(url, options = {}) {
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error(await readValidationError(response));
+        if (response.status === 204) return null;
+        return response.json();
+      }
+
+      function formatFileSize(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return "";
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      function renderDocuments(documents) {
+        documentList.replaceChildren();
+        if (!documents.length) {
+          const empty = document.createElement("p");
+          empty.className = "document-empty";
+          empty.textContent = demoMode
+            ? "Chưa có tài liệu mẫu trong bản demo."
+            : "Tài liệu đã tải lên sẽ hiện ở đây.";
+          documentList.append(empty);
+          return;
+        }
+
+        documents.forEach((stored, index) => {
+          const card = document.createElement("article");
+          card.className = "document-card";
+          const name = document.createElement("button");
+          name.className = "document-name";
+          name.type = "button";
+          name.title = stored.filename;
+          name.textContent = `${index + 1}. ${stored.filename}`;
+          name.addEventListener("click", () => { void openDocument(stored.id); });
+          const meta = document.createElement("p");
+          meta.className = "document-meta";
+          const pageCount = Number.isInteger(stored.page_count) ? ` · ${stored.page_count} trang` : "";
+          const ragLabels = {
+            pending: "Chờ lập chỉ mục",
+            indexing: "Đang lập chỉ mục",
+            indexed: "Đã lập chỉ mục",
+            error: "Lỗi lập chỉ mục",
+          };
+          const ragLabel = ragLabels[stored.rag_status] || "Chưa lập chỉ mục";
+          meta.textContent = `${String(stored.extension || "").replace(".", "").toUpperCase()} · ${formatFileSize(stored.size_bytes)}${pageCount} · ${ragLabel}`;
+          if (stored.rag_error) meta.title = stored.rag_error;
+          const actions = document.createElement("div");
+          actions.className = "document-card-actions";
+          const open = document.createElement("button");
+          open.className = "document-action";
+          open.type = "button";
+          open.textContent = "Xem";
+          open.addEventListener("click", () => { void openDocument(stored.id); });
+          if (!demoMode && stored.rag_status === "error") {
+            const retry = document.createElement("button");
+            retry.className = "document-action";
+            retry.type = "button";
+            retry.textContent = "Thử lập chỉ mục lại";
+            retry.addEventListener("click", () => { void reindexDocument(stored); });
+            actions.append(retry);
+          }
+          const remove = document.createElement("button");
+          remove.className = "document-action";
+          remove.type = "button";
+          remove.textContent = "Xóa";
+          remove.setAttribute("aria-label", `Xóa tài liệu ${stored.filename}`);
+          remove.addEventListener("click", () => { void deleteDocument(stored); });
+          actions.append(open);
+          if (!demoMode) actions.append(remove);
+          card.append(name, meta, actions);
+          documentList.append(card);
+        });
+      }
+
+      async function refreshDocuments() {
+        const documents = await apiJSON("/api/files");
+        renderDocuments(documents);
+        scheduleDocumentStatusPoll(documents);
+        return documents;
+      }
+
+      function renderMemories(memories) {
+        memoryList.replaceChildren();
+        if (!memories.length) {
+          const empty = document.createElement("p");
+          empty.className = "document-empty";
+          empty.textContent = "Chưa có ghi nhớ nào.";
+          memoryList.append(empty);
+          return;
+        }
+        const labels = { preference: "Sở thích", fact: "Thông tin", project: "Dự án", context: "Ngữ cảnh" };
+        for (const memory of memories) {
+          const card = document.createElement("article");
+          card.className = "memory-card";
+          const category = document.createElement("p");
+          category.className = "memory-category";
+          category.textContent = labels[memory.category] || "Ghi nhớ";
+          const content = document.createElement("p");
+          content.className = "memory-content";
+          content.textContent = memory.content;
+          const meta = document.createElement("p");
+          meta.className = "memory-card-meta";
+          meta.textContent = memory.key;
+          const actions = document.createElement("div");
+          actions.className = "memory-actions";
+          const edit = document.createElement("button");
+          edit.className = "document-action";
+          edit.type = "button";
+          edit.textContent = "Sửa";
+          edit.addEventListener("click", () => openMemoryEditor(memory));
+          const remove = document.createElement("button");
+          remove.className = "document-action";
+          remove.type = "button";
+          remove.textContent = "Xóa";
+          remove.addEventListener("click", () => { void deleteMemory(memory); });
+          actions.append(edit, remove);
+          card.append(category, content, meta, actions);
+          memoryList.append(card);
+        }
+      }
+
+      async function refreshMemories() {
+        const memories = await apiJSON("/api/memories");
+        renderMemories(memories);
+        return memories;
+      }
+
+      function openMemoryEditor(memory = null) {
+        memoryForm.dataset.memoryId = memory?.id || "";
+        memoryDialogTitle.textContent = memory ? "Chỉnh sửa ghi nhớ" : "Thêm ghi nhớ";
+        memoryKeyInput.value = memory?.key || "";
+        memoryCategoryInput.value = memory?.category || "preference";
+        memoryContentInput.value = memory?.content || "";
+        memoryStatus.textContent = "";
+        if (typeof memoryDialog.showModal === "function") memoryDialog.showModal();
+        else memoryDialog.setAttribute("open", "");
+      }
+
+      async function deleteMemory(memory) {
+        if (!window.confirm(`Xóa ghi nhớ “${memory.key}”?`)) return;
+        try {
+          await apiJSON(`/api/memories/${encodeURIComponent(memory.id)}`, { method: "DELETE" });
+          await refreshMemories();
+          memoryStatus.textContent = "Đã xóa ghi nhớ.";
+        } catch (error) {
+          memoryStatus.textContent = error.message || "Không xóa được ghi nhớ.";
+        }
+      }
+
+      memoryForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const memoryId = memoryForm.dataset.memoryId;
+        const payload = {
+          key: memoryKeyInput.value.trim(),
+          category: memoryCategoryInput.value,
+          content: memoryContentInput.value.trim(),
+        };
+        try {
+          await apiJSON(memoryId ? `/api/memories/${encodeURIComponent(memoryId)}` : "/api/memories", {
+            method: memoryId ? "PATCH" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          memoryDialog.close();
+          await refreshMemories();
+          memoryStatus.textContent = "Đã lưu ghi nhớ trên máy này.";
+        } catch (error) {
+          memoryStatus.textContent = error.message || "Không lưu được ghi nhớ.";
+        }
+      });
+      document.querySelector("#memory-add-button").addEventListener("click", () => openMemoryEditor());
+      document.querySelector("#memory-cancel-button").addEventListener("click", () => memoryDialog.close());
+
+      function scheduleDocumentStatusPoll(documents) {
+        const hasPending = documents.some((stored) => ["pending", "indexing"].includes(stored.rag_status));
+        if (!hasPending) {
+          if (documentStatusTimer) window.clearTimeout(documentStatusTimer);
+          documentStatusTimer = null;
+          documentStatusPollCount = 0;
+          if (documentStatus.textContent.includes("Đang lập chỉ mục")) {
+            documentStatus.textContent = "Đã hoàn tất lập chỉ mục tài liệu.";
+          }
+          return;
+        }
+        if (documentStatusTimer || documentStatusPollCount >= 180) return;
+        documentStatusTimer = window.setTimeout(async () => {
+          documentStatusTimer = null;
+          documentStatusPollCount += 1;
+          await refreshDocuments().catch(() => {});
+        }, 1500);
+      }
+
+      async function uploadDocuments(files) {
+        if (!files.length || isUploadingDocuments) return;
+        isUploadingDocuments = true;
+        documentAttachButton.disabled = true;
+        documentFileInput.disabled = true;
+        let uploaded = 0;
+        const failures = [];
+        documentStatus.textContent = `Đang xử lý ${files.length} tệp…`;
+        for (const file of files) {
+          const formData = new FormData();
+          formData.append("file", file, file.name);
+          try {
+            await apiJSON("/api/files", { method: "POST", body: formData });
+            uploaded += 1;
+          } catch (error) {
+            failures.push(`${file.name}: ${error.message || "không tải được"}`);
+          }
+        }
+        documentFileInput.value = "";
+        documentFileInput.disabled = false;
+        documentAttachButton.disabled = false;
+        isUploadingDocuments = false;
+        await refreshDocuments().catch(() => {});
+        if (failures.length) {
+          documentStatus.textContent = `${uploaded} tệp đã tải; ${failures.join(" · ")}`;
+        } else {
+          documentStatus.textContent = `Đã tải ${uploaded} tài liệu. Đang lập chỉ mục cục bộ…`;
+        }
+      }
+
+      async function reindexDocument(stored) {
+        try {
+          await apiJSON(`/api/files/${encodeURIComponent(stored.id)}/index`, { method: "POST" });
+          documentStatus.textContent = `Đang lập chỉ mục ${stored.filename}…`;
+          await refreshDocuments();
+        } catch (error) {
+          documentStatus.textContent = error.message || "Không thể lập chỉ mục lại tài liệu.";
+        }
+      }
+
+      async function openDocument(documentId, pageNumber) {
+        try {
+          const stored = await apiJSON(`/api/files/${encodeURIComponent(documentId)}`);
+          documentDialogTitle.textContent = stored.filename;
+          const pages = Number.isInteger(stored.page_count) ? `${stored.page_count} trang` : "Không có phân trang";
+          const truncated = stored.preview_truncated || stored.truncated ? " · Bản xem trước đã rút gọn" : "";
+          documentDialogMeta.textContent = `${pages} · ${formatFileSize(stored.size_bytes)}${truncated}`;
+          documentDialogText.textContent = stored.extracted_text || "Không trích xuất được văn bản.";
+          if (typeof documentDialog.showModal === "function") documentDialog.showModal();
+          else documentDialog.setAttribute("open", "");
+          if (Number.isInteger(pageNumber) && pageNumber > 0) {
+            const markerIndex = documentDialogText.textContent.indexOf(`[Trang ${pageNumber}]`);
+            if (markerIndex >= 0) {
+              const fraction = markerIndex / Math.max(1, documentDialogText.textContent.length);
+              documentDialogText.scrollTop = fraction * documentDialogText.scrollHeight;
+            }
+          }
+        } catch (error) {
+          documentStatus.textContent = error.message || "Không mở được tài liệu.";
+        }
+      }
+
+      async function deleteDocument(stored) {
+        if (!window.confirm(`Xóa tài liệu “${stored.filename}”?`)) return;
+        try {
+          await apiJSON(`/api/files/${encodeURIComponent(stored.id)}`, { method: "DELETE" });
+          await refreshDocuments();
+          documentStatus.textContent = `Đã xóa ${stored.filename}.`;
+        } catch (error) {
+          documentStatus.textContent = error.message || "Không xóa được tài liệu.";
+        }
+      }
+
+      function formatConversationDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        return date.toLocaleDateString("vi-VN", { day: "numeric", month: "short" });
+      }
+
+      function renderConversationList(conversations) {
+        conversationList.replaceChildren();
+        if (!conversations.length) {
+          const empty = document.createElement("p");
+          empty.className = "history-empty";
+          empty.textContent = "Các cuộc trò chuyện đã lưu sẽ xuất hiện ở đây.";
+          conversationList.append(empty);
+          return;
+        }
+
+        for (const conversation of conversations) {
+          const item = document.createElement("div");
+          item.className = "conversation-item";
+          if (conversation.id === currentConversationId) item.classList.add("active");
+
+          const openButton = document.createElement("button");
+          openButton.className = "conversation-open";
+          openButton.type = "button";
+          openButton.title = conversation.title;
+          const title = document.createElement("span");
+          title.className = "conversation-title";
+          title.textContent = conversation.title;
+          const date = document.createElement("span");
+          date.className = "conversation-date";
+          date.textContent = isTemporaryConversation(conversation.id)
+            ? "Tạm thời · xóa khi tải lại"
+            : formatConversationDate(conversation.updated_at);
+          openButton.append(title, date);
+          openButton.addEventListener("click", () => { void openConversation(conversation.id); });
+
+          const actions = document.createElement("div");
+          actions.className = "conversation-actions";
+          const renameButton = document.createElement("button");
+          renameButton.className = "conversation-action";
+          renameButton.type = "button";
+          renameButton.textContent = "Đổi tên";
+          renameButton.setAttribute("aria-label", `Đổi tên ${conversation.title}`);
+          renameButton.addEventListener("click", () => { void renameConversation(conversation); });
+          const deleteButton = document.createElement("button");
+          deleteButton.className = "conversation-action";
+          deleteButton.type = "button";
+          deleteButton.textContent = "Xóa";
+          deleteButton.setAttribute("aria-label", `Xóa ${conversation.title}`);
+          deleteButton.addEventListener("click", () => { void deleteConversation(conversation); });
+          actions.append(renameButton, deleteButton);
+          item.append(openButton, actions);
+          conversationList.append(item);
+        }
+        if (isSending) {
+          conversationList.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+        }
+      }
+
+      async function refreshConversationList() {
+        const conversations = await apiJSON("/api/conversations");
+        renderConversationList(conversations);
+        return conversations;
+      }
+
+      function clearCurrentTranscript() {
+        messageList.replaceChildren();
+        welcome.hidden = false;
+        scrollToLatest();
+      }
+
+      function renderStoredMessages(messages) {
+        clearCurrentTranscript();
+        for (const stored of messages) {
+          const { body, content, sources } = createMessage(stored.role, stored.content || "");
+          if (stored.role === "assistant" && stored.content) renderMarkdown(content, stored.content);
+          renderSources(sources, stored.sources || []);
+          if (stored.status === "interrupted") {
+            addMessageError(body, "Câu trả lời đã bị dừng trước khi hoàn tất.");
+          } else if (stored.status === "error") {
+            addMessageError(body, "Lượt trả lời này chưa hoàn tất.");
+          } else if (stored.status === "pending") {
+            addMessageError(body, "Lượt trả lời bị gián đoạn khi ứng dụng khởi động lại.");
+          }
+        }
+        welcome.hidden = messages.length > 0;
+        scrollToLatest();
+      }
+
+      async function openConversation(conversationId) {
+        if (isSending) return;
+        try {
+          const messages = await apiJSON(
+            `/api/conversations/${encodeURIComponent(conversationId)}/messages`
+          );
+          currentConversationId = conversationId;
+          currentConversationIsTemporary = isTemporaryConversation(conversationId);
+          updateTemporaryIndicator();
+          renderStoredMessages(messages);
+          await refreshConversationList();
+          statusMessage.textContent = "Đã mở cuộc trò chuyện";
+        } catch (error) {
+          statusMessage.textContent = error.message || "Không mở được cuộc trò chuyện.";
+        }
+      }
+
+      async function startNewConversation() {
+        if (isSending) return;
+        try {
+          const conversation = await apiJSON("/api/conversations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          currentConversationId = conversation.id;
+          currentConversationIsTemporary = false;
+          updateTemporaryIndicator();
+          clearCurrentTranscript();
+          await refreshConversationList();
+          statusMessage.textContent = "Đã bắt đầu cuộc trò chuyện mới";
+          input.focus();
+        } catch (error) {
+          statusMessage.textContent = error.message || "Không tạo được cuộc trò chuyện mới.";
+        }
+      }
+
+      async function startTemporaryConversation() {
+        if (isSending) return;
+        try {
+          const conversation = await apiJSON("/api/conversations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          if (!rememberTemporaryConversation(conversation.id)) {
+            await fetch(`/api/conversations/${encodeURIComponent(conversation.id)}`, { method: "DELETE" }).catch(() => {});
+            throw new Error("Trình duyệt không lưu được trạng thái tạm thời. Hãy bật session storage rồi thử lại.");
+          }
+          currentConversationId = conversation.id;
+          currentConversationIsTemporary = true;
+          updateTemporaryIndicator();
+          clearCurrentTranscript();
+          await refreshConversationList();
+          statusMessage.textContent = "Đã bắt đầu cuộc trò chuyện tạm thời; cuộc trò chuyện sẽ bị xóa khi tải lại trang.";
+          input.focus();
+        } catch (error) {
+          statusMessage.textContent = error.message || "Không tạo được cuộc trò chuyện tạm thời.";
+        }
+      }
+
+      async function renameConversation(conversation) {
+        if (isSending) return;
+        const title = window.prompt("Tên cuộc trò chuyện", conversation.title);
+        if (title === null || !title.trim()) return;
+        try {
+          await apiJSON(`/api/conversations/${encodeURIComponent(conversation.id)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: title.trim() }),
+          });
+          await refreshConversationList();
+          statusMessage.textContent = "Đã đổi tên cuộc trò chuyện";
+        } catch (error) {
+          statusMessage.textContent = error.message || "Không đổi được tên.";
+        }
+      }
+
+      async function deleteConversation(conversation) {
+        if (isSending || !window.confirm(`Xóa cuộc trò chuyện “${conversation.title}”?`)) return;
+        try {
+          await apiJSON(`/api/conversations/${encodeURIComponent(conversation.id)}`, {
+            method: "DELETE",
+          });
+          forgetTemporaryConversation(conversation.id);
+          if (currentConversationId === conversation.id) {
+            currentConversationId = null;
+            currentConversationIsTemporary = false;
+            updateTemporaryIndicator();
+            clearCurrentTranscript();
+          }
+          const remaining = await refreshConversationList();
+          if (!currentConversationId && remaining.length) await openConversation(remaining[0].id);
+          statusMessage.textContent = "Đã xóa cuộc trò chuyện";
+        } catch (error) {
+          statusMessage.textContent = error.message || "Không xóa được cuộc trò chuyện.";
+        }
+      }
+
+      async function cleanTemporaryConversationsFromPreviousPage() {
+        const temporaryIds = getTemporaryConversationIds();
+        const remainingIds = [];
+        for (const id of temporaryIds) {
+          try {
+            const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+            if (!response.ok && response.status !== 404) remainingIds.push(id);
+          } catch (_) {
+            remainingIds.push(id);
+          }
+        }
+        saveTemporaryConversationIds(remainingIds);
+        if (remainingIds.length) {
+          statusMessage.textContent = "Chưa xóa được một số cuộc trò chuyện tạm thời. Ứng dụng sẽ thử lại khi tải lại trang.";
+        }
+      }
+
+      async function initializeHistory() {
+        try {
+          await cleanTemporaryConversationsFromPreviousPage();
+          const publicConfig = await apiJSON("/api/config");
+          input.maxLength = publicConfig.max_input_chars;
+          configureGeminiModels(publicConfig);
+          configureDemoMode(publicConfig);
+          const conversations = await refreshConversationList();
+          if (conversations.length) await openConversation(conversations[0].id);
+        } catch (error) {
+          statusMessage.textContent = error.message || "Không tải được lịch sử hội thoại.";
+          conversationList.replaceChildren();
+          const unavailable = document.createElement("p");
+          unavailable.className = "history-empty";
+          unavailable.textContent = "Không tải được lịch sử hội thoại.";
+          conversationList.append(unavailable);
+        }
+        try {
+          await refreshDocuments();
+        } catch (error) {
+          documentList.replaceChildren();
+          const unavailable = document.createElement("p");
+          unavailable.className = "document-empty";
+          unavailable.textContent = "Không tải được danh sách tài liệu.";
+          documentList.append(unavailable);
+          documentStatus.textContent = error.message || "Không tải được tài liệu.";
+        }
+        if (!demoMode) try {
+          await refreshMemories();
+        } catch (error) {
+          memoryList.replaceChildren();
+          const unavailable = document.createElement("p");
+          unavailable.className = "document-empty";
+          unavailable.textContent = "Không tải được ghi nhớ.";
+          memoryList.append(unavailable);
+          memoryStatus.textContent = error.message || "Không tải được ghi nhớ.";
+        }
+      }
+
+      async function sendMessage(text) {
+        const message = text.trim();
+        if (!message || isSending) return;
+
+        if (!currentConversationId) {
+          try {
+            const conversation = await apiJSON("/api/conversations", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({}),
+            });
+            currentConversationId = conversation.id;
+            await refreshConversationList();
+          } catch (error) {
+            statusMessage.textContent = error.message || "Không tạo được cuộc trò chuyện.";
+            return;
+          }
+        }
+
+        createMessage("user", message);
+        const assistantMessage = createMessage("assistant");
+        const { body, content, sources } = assistantMessage;
+        const toolActivity = document.createElement("p");
+        toolActivity.className = "tool-activity";
+        toolActivity.setAttribute("aria-live", "polite");
+        toolActivity.hidden = true;
+        body.insertBefore(toolActivity, content);
+        const typing = document.createElement("div");
+        typing.className = "typing-indicator";
+        typing.setAttribute("aria-label", "Đang tạo câu trả lời");
+        typing.innerHTML = "<span></span><span></span><span></span>";
+        body.append(typing);
+
+        input.value = "";
+        input.style.height = "auto";
+        activeController = new AbortController();
+        const controller = activeController;
+        setBusy(true);
+
+        let answer = "";
+        let pending = "";
+        let streamError = null;
+        let gotDone = false;
+
+        const handleFrame = (frame) => {
+          const parsed = frameToEvent(frame);
+          if (!parsed) return;
+          if (parsed.event === "token" && typeof parsed.data.text === "string") {
+            answer += parsed.data.text;
+            content.textContent = answer;
+            typing.remove();
+            scrollToLatest();
+          } else if (parsed.event === "route") {
+            const selectedTools = Array.isArray(parsed.data.tools)
+              ? parsed.data.tools.map((name) => String(name).replaceAll("_", " "))
+              : [];
+            toolActivity.hidden = false;
+            toolActivity.textContent = parsed.data.source === "model"
+              ? selectedTools.length
+                ? `Model chọn công cụ: ${selectedTools.join(", ")}`
+                : "Model chọn trả lời trực tiếp"
+              : parsed.data.source === "guardrail"
+                ? "Đây là lời đính chính; bỏ qua tìm kiếm tài liệu"
+                : "Router từ khóa dự phòng được dùng do model không trả về lựa chọn hợp lệ";
+            scrollToLatest();
+          } else if (parsed.event === "tool") {
+            const name = String(parsed.data.name || "công cụ").replaceAll("_", " ");
+            const status = parsed.data.status;
+            toolActivity.hidden = false;
+            toolActivity.textContent = status === "started"
+              ? `Đang chạy công cụ: ${name}…`
+              : status === "completed"
+                ? `Đã chạy xong: ${name}`
+                : status === "blocked"
+                  ? `Đã chặn thêm lượt gọi: ${name}`
+                  : `Công cụ gặp lỗi: ${name}`;
+            scrollToLatest();
+          } else if (parsed.event === "sources") {
+            renderSources(sources, parsed.data.sources || []);
+            scrollToLatest();
+          } else if (parsed.event === "error") {
+            streamError = parsed.data.message || "Đã xảy ra lỗi khi tạo câu trả lời.";
+          } else if (parsed.event === "done") {
+            gotDone = true;
+          }
+        };
+
+        try {
+          const response = await fetch("/api/chat/stream", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+            body: JSON.stringify({
+              message,
+              provider: providerSelect.value,
+              ...(providerSelect.value === "gemini" ? { model: geminiModelSelect.value } : {}),
+              conversation_id: currentConversationId,
+            }),
+            signal: controller.signal,
+          });
+          if (!response.ok) throw new Error(await readValidationError(response));
+          if (!response.body) throw new Error("Trình duyệt không đọc được luồng phản hồi.");
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          while (true) {
+            const { value, done } = await reader.read();
+            pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+            let boundary;
+            while ((boundary = pending.search(/\r?\n\r?\n/)) !== -1) {
+              const frame = pending.slice(0, boundary);
+              const separator = /^\r?\n\r?\n/.exec(pending.slice(boundary))[0];
+              pending = pending.slice(boundary + separator.length);
+              handleFrame(frame);
+            }
+            if (done) break;
+          }
+          if (pending.trim()) handleFrame(pending);
+
+          if (!streamError && !gotDone) streamError = "Kết nối bị ngắt trước khi hoàn tất câu trả lời.";
+          typing.remove();
+          if (answer) renderMarkdown(content, answer);
+          if (streamError) {
+            addMessageError(body, streamError);
+            statusMessage.textContent = streamError;
+          } else {
+            statusMessage.textContent = "Câu trả lời đã hoàn tất";
+          }
+        } catch (error) {
+          typing.remove();
+          if (error.name === "AbortError") {
+            if (answer) renderMarkdown(content, answer);
+            else content.textContent = "Đã dừng trước khi có nội dung.";
+            statusMessage.textContent = "Đã dừng tạo câu trả lời";
+          } else {
+            if (answer) renderMarkdown(content, answer);
+            addMessageError(body, error.message || "Không gửi được tin nhắn. Vui lòng thử lại.");
+            statusMessage.textContent = error.message || "Không gửi được tin nhắn.";
+          }
+        } finally {
+          activeController = null;
+          setBusy(false);
+          void refreshConversationList().catch(() => {});
+          if (!demoMode) void refreshActions().catch(() => {});
+          input.focus();
+          scrollToLatest();
+        }
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (isSending) {
+          activeController?.abort();
+          return;
+        }
+        void sendMessage(input.value);
+      });
+
+      input.addEventListener("input", () => {
+        input.style.height = "auto";
+        input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
+        sendButton.disabled = isSending ? false : !input.value.trim();
+      });
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          if (isSending) activeController?.abort();
+          else if (input.value.trim()) void sendMessage(input.value);
+        }
+      });
+
+      newChatButton.addEventListener("click", () => { void startNewConversation(); });
+      temporaryChatButton.addEventListener("click", () => { void startTemporaryConversation(); });
+
+      providerSelect.addEventListener("change", updateProviderHint);
+      geminiModelSelect.addEventListener("change", () => {
+        try { localStorage.setItem(geminiModelStorageKey, geminiModelSelect.value); } catch (_) {}
+        updateProviderHint();
+      });
+
+      documentAttachButton.addEventListener("click", () => documentFileInput.click());
+      documentFileInput.addEventListener("change", () => {
+        void uploadDocuments(Array.from(documentFileInput.files || []));
+      });
+      composer.addEventListener("dragover", (event) => {
+        if (!Array.from(event.dataTransfer?.types || []).includes("Files")) return;
+        event.preventDefault();
+        composer.classList.add("drag-over");
+      });
+      composer.addEventListener("dragleave", (event) => {
+        if (!composer.contains(event.relatedTarget)) composer.classList.remove("drag-over");
+      });
+      composer.addEventListener("drop", (event) => {
+        if (!Array.from(event.dataTransfer?.types || []).includes("Files")) return;
+        event.preventDefault();
+        composer.classList.remove("drag-over");
+        const files = Array.from(event.dataTransfer?.files || []);
+        if (!demoMode) void uploadDocuments(files);
+      });
+      document.querySelector("#document-dialog-close").addEventListener("click", () => {
+        documentDialog.close();
+      });
+      documentDialog.addEventListener("click", (event) => {
+        if (event.target === documentDialog) documentDialog.close();
+      });
+
+      document.querySelectorAll(".suggestion").forEach((button) => {
+        button.addEventListener("click", () => {
+          input.value = button.dataset.prompt || "";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          void sendMessage(input.value);
+        });
+      });
+
+      updateProviderHint();
+      void initializeHistory();
+      if (!demoMode) void refreshActions().catch(() => {});
+      input.focus();
+    </script>
+  </body>
+</html>
