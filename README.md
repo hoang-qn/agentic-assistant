@@ -7,7 +7,6 @@ Chat assistant with a FastAPI backend, LangChain streaming, and a single-page HT
 - Python 3.11 or newer
 - [`uv`](https://docs.astral.sh/uv/)
 - An OpenAI or Gemini API key for cloud chat (optional)
-- A running vLLM OpenAI-compatible server for Local mode
 
 ## Setup
 
@@ -20,45 +19,10 @@ Set `OPENAI_API_KEY` in `.env` to use Cloud · OpenAI. To use Gemini, set `GEMIN
 and select Cloud · Gemini in the chat provider selector. `GEMINI_MODEL` defaults to
 `gemini-3.8-flash`. Gemini uses Google's OpenAI-compatible endpoint, so no additional SDK
 installation is needed. Keep the API key in `.env`; do not put it in the frontend.
-Set `TAVILY_API_KEY` to enable web search. Without it, chat and local vLLM still work, while
-web searches return a clear configuration message.
-
-For Local mode on an Apple Silicon Mac with macOS 15 or newer, install vLLM-Metal first:
-
-```bash
-brew tap vllm-project/vllm-metal https://github.com/vllm-project/vllm-metal
-brew install vllm-project/vllm-metal/vllm-metal
-```
-
-If Homebrew requires newer Command Line Tools, either update them in System Settings → General → Software Update, or use the official stable installer with prebuilt wheels:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/vllm-project/vllm-metal/main/install.sh | bash -s -- --stable
-source ~/.venv-vllm-metal/bin/activate
-```
-
-Activate `~/.venv-vllm-metal` in each new Terminal before running `vllm`.
-
-Then start a vLLM server with a chat model and matching API key:
-
-```bash
-vllm serve mlx-community/Qwen3-8B-4bit \
-  --host 127.0.0.1 \
-  --port 8001 \
-  --api-key local-vllm \
-  --gpu-memory-utilization 0.5 \
-  --max-model-len 3072 \
-  --enable-auto-tool-choice \
-  --tool-call-parser hermes \
-  --reasoning-parser qwen3 \
-  --default-chat-template-kwargs '{"enable_thinking": false}'
-```
-
-The example `.env` points to `http://127.0.0.1:8001/v1`, uses `local-vllm` as the key, and selects `mlx-community/Qwen3-8B-4bit`. Set `VLLM_BASE_URL`, `VLLM_API_KEY`, and `VLLM_MODEL` to match your server. The chat screen lets you choose Cloud · OpenAI, Cloud · Gemini, or Local · vLLM for each request; Local sends requests only to the configured vLLM endpoint and does not fall back to a cloud provider.
-
-The app can run on this Mac and connect to a vLLM server on another machine by changing `VLLM_BASE_URL`. Native macOS CPU support in vLLM is experimental; Apple Silicon GPU acceleration is available through the community-maintained vLLM-Metal plugin. See the [vLLM installation guide](https://docs.vllm.ai/en/stable/getting_started/installation/) for platform details.
-
-OpenAI and vLLM use the model IDs configured through environment variables. When Cloud · Gemini is selected, choose Gemini 3.8 Flash, Gemini 3.6 Flash, or Gemini 3.1 Flash Lite directly in the chat composer; the initial selection follows `GEMINI_MODEL` and is remembered in that browser.
+Set `TAVILY_API_KEY` to enable web search. Without it, chat still works, while web searches
+return a clear configuration message. When Cloud · Gemini is selected, choose a supported
+Gemini model directly in the chat composer; the initial selection follows `GEMINI_MODEL` and
+is remembered in that browser.
 
 ## Run
 
@@ -108,17 +72,12 @@ curl -N http://127.0.0.1:8000/api/chat/stream \
 
 The browser creates and sends a `conversation_id` automatically. API clients can create a conversation with `POST /api/conversations`, then include the returned ID in each `/api/chat/stream` body to keep context across turns. Calls without an ID start a new conversation.
 
-Choose the local vLLM server with `provider: "local"`:
+The browser sends messages to the backend; provider credentials are never included in frontend
+code. Conversation metadata, visible messages, and LangGraph checkpoints are stored in
+`data/app.db`. The sidebar reopens the most recent conversation when the page loads, and each
+conversation has its own persistent thread ID.
 
-```bash
-curl -N http://127.0.0.1:8000/api/chat/stream \
-  -H 'Content-Type: application/json' \
-  -d '{"message":"Xin chào","provider":"local"}'
-```
-
-The browser sends messages to the backend; cloud and vLLM credentials are never included in frontend code. Conversation metadata, visible messages, and LangGraph checkpoints are stored in `data/app.db`. The sidebar reopens the most recent conversation when the page loads, and each conversation has its own persistent thread ID.
-
-The chat uses LangChain `create_agent` for the model/tool loop. Tools are explicitly registered in `app/tools.py` and selected by request intent so local vLLM is not given every integration schema on each turn. Tool names and status stream to the chat UI. Configure `MAX_TOOL_CALLS`, `TOOL_TIMEOUT_SECONDS`, and `TOOL_MAX_RETRIES` in `.env` to set per-turn execution limits. Automatic retries default to zero to avoid repeating a tool that may have side effects.
+The chat uses LangChain `create_agent` for the model/tool loop. Tools are explicitly registered in `app/tools.py` and selected by request intent so each turn receives only relevant integration schemas. Tool names and status stream to the chat UI. Configure `MAX_TOOL_CALLS`, `TOOL_TIMEOUT_SECONDS`, and `TOOL_MAX_RETRIES` in `.env` to set per-turn execution limits. Automatic retries default to zero to avoid repeating a tool that may have side effects.
 
 `web_search` uses the Tavily Search API. It supports general or news searches, up to five results,
 publication date filters, and included or excluded domains. Results are ordered by relevance score,
@@ -158,7 +117,7 @@ The calculator supports `+`, `-`, `*`, `/`, `^` or `**`, parentheses, `sqrt(...)
 
 The `datetime_tool` supports current local time, timezone conversion, date differences, relative calendar dates, and weekdays. Set `DEFAULT_TIMEZONE` to an IANA name such as `Asia/Ho_Chi_Minh`; conversion rejects local times that are ambiguous or skipped by daylight saving changes unless the input specifies a UTC offset.
 
-The model uses up to 24 recent messages and 6,000 characters by default; local vLLM uses a smaller internal cap for its 3,072-token window. New messages are limited to 3,000 characters by default. When recent context reaches 80% of the configured message or character budget, the app summarizes older turns and sends only the unsummarized recent turns plus that summary to the model. Full messages remain available in the history UI and SQLite. Configure `CONTEXT_COMPACT_THRESHOLD` (default `0.8`), `MAX_CONTEXT_MESSAGES`, `MAX_CONTEXT_CHARS`, and `MAX_INPUT_CHARS` in `.env` to change these defaults. This threshold uses the app's context budget; provider token counts can differ.
+The model uses up to 24 recent messages and 6,000 characters by default. New messages are limited to 3,000 characters by default. When recent context reaches 80% of the configured message or character budget, the app summarizes older turns and sends only the unsummarized recent turns plus that summary to the model. Full messages remain available in the history UI and SQLite. Configure `CONTEXT_COMPACT_THRESHOLD` (default `0.8`), `MAX_CONTEXT_MESSAGES`, `MAX_CONTEXT_CHARS`, and `MAX_INPUT_CHARS` in `.env` to change these defaults. This threshold uses the app's context budget; provider token counts can differ.
 
 Conversation endpoints are available at `GET /api/conversations`, `POST /api/conversations`, `GET /api/conversations/{id}/messages`, `PATCH /api/conversations/{id}`, and `DELETE /api/conversations/{id}`. Deleting a conversation also removes its messages and LangGraph checkpoints.
 
@@ -167,8 +126,8 @@ entries in the sidebar. Memories are stored in the same local SQLite database, k
 fact updates its existing entry. The app retrieves relevant facts and saved preferences in new
 conversations. It rejects content that looks like credentials, payment details, or sensitive
 identifiers. The current app has one local user profile and no login or multi-user separation. When
-Cloud is selected, relevant memory is included in the prompt sent to OpenAI; Local sends it only to
-the configured vLLM server. Memory endpoints are `GET /api/memories`, `POST /api/memories`,
+a cloud provider is selected, relevant memory is included in the model prompt. Memory endpoints are
+`GET /api/memories`, `POST /api/memories`,
 `PATCH /api/memories/{id}`, and `DELETE /api/memories/{id}`.
 
 ## Agent harness and diagnostics

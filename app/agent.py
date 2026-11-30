@@ -397,9 +397,7 @@ class GeminiChatOpenAI(ChatOpenAI):
                     tool_call["extra_content"] = {"google": {"thought_signature": signature}}
         return payload
 
-# The documented local vLLM setup uses a 3,072-token window. Keep a smaller,
-# character-bounded recent context for that provider to leave room for the system
-# prompt and tool schemas, whose token counts are not represented in chat history.
+# Keep local-provider context bounded to leave room for the system prompt and tool schemas.
 LOCAL_CONTEXT_MESSAGE_LIMIT = 6
 LOCAL_CONTEXT_CHAR_LIMIT = 1_600
 LOCAL_SUMMARY_CHAR_LIMIT = 600
@@ -686,7 +684,7 @@ def build_chat_model(
     provider: Provider = "cloud",
     model_name: str | None = None,
 ) -> ChatOpenAI:
-    """Create an OpenAI, Gemini-compatible, or local vLLM chat model."""
+    """Create a cloud or local OpenAI-compatible chat model."""
 
     if provider == "cloud":
         if settings.openai_api_key is None:
@@ -711,7 +709,6 @@ def build_chat_model(
             "stream_usage": False,
         }
     else:
-        # OpenAI's client requires an API key even when the local vLLM server has no auth.
         local_key = (
             settings.vllm_api_key.get_secret_value() if settings.vllm_api_key else "local-vllm"
         )
