@@ -1,4 +1,4 @@
-"""Agent tool for searching indexed, user-uploaded knowledge with citations."""
+"""Agent tool for searching indexed user and demo knowledge with citations."""
 
 from __future__ import annotations
 
@@ -71,12 +71,12 @@ async def search_knowledge_base(
     top_k: int | None = None,
     document_ids: list[str] | None = None,
 ) -> str:
-    """Search only the user's uploaded files for grounded evidence and page citations.
+    """Search accessible uploaded files and the hidden public-demo corpus for evidence.
 
     Use this when the user asks what a file they uploaded says, requests a summary,
-    or asks for a fact from those files. This is not a public Internet search and
-    cannot provide newly changing facts. Accepts a natural-language query and may
-    be limited to explicit uploaded document IDs.
+    or asks for a fact from those files or the demo collection. This is not a public
+    Internet search and cannot provide newly changing facts. Accepts a natural-language
+    query and may be limited to explicit user-uploaded document IDs.
     """
 
     from app.config import get_settings
@@ -97,7 +97,7 @@ async def search_knowledge_base(
             message = (
                 "Uploaded documents are still being indexed. Retry the search in a moment."
                 if pending
-                else "There are no indexed uploaded documents in the knowledge base."
+                else "There are no indexed accessible documents in the knowledge base."
             )
             return json.dumps(
                 {"ok": True, "results": [], "sources": [], "message": message},
@@ -128,7 +128,7 @@ async def search_knowledge_base(
                     "results": [],
                     "sources": [],
                     "message": (
-                        "No uploaded document chunk met the relevance threshold. "
+                        "No accessible document chunk met the relevance threshold. "
                         "Do not guess an answer from unrelated content."
                     ),
                 },

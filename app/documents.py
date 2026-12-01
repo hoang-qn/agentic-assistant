@@ -5,9 +5,13 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import logging
+import os
 import re
 import sqlite3
+import threading
 import uuid
+import warnings
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -18,6 +22,7 @@ from typing import Any
 
 from docx import Document as DocxDocument
 from langchain_core.tools import tool
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
 from pypdf import PdfReader
 
@@ -29,10 +34,22 @@ MAX_DOCX_COMPRESSION_RATIO = 200
 MAX_DOCUMENT_PREVIEW_CHARS = 20_000
 READ_DOCUMENT_MAX_CHARS = 16_000
 READ_DOCUMENT_DEFAULT_CHARS = 8_000
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
+MAX_OCR_PDF_PAGES = 15
+MAX_OCR_IMAGE_PIXELS = 40_000_000
+MAX_OCR_IMAGE_EDGE = 3_000
+OCR_PAGE_TIMEOUT_SECONDS = 12
+logger = logging.getLogger(__name__)
+_PADDLE_OCR = None
+_PADDLE_OCR_LOCK = threading.Lock()
+ALLOWED_EXTENSIONS = {
+    ".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp",
+    ".tif", ".tiff", ".bmp",
+}
 DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-_STORAGE_NAME = re.compile(r"^[0-9a-f]{32}\.(?:pdf|docx|txt|md)$")
+_STORAGE_NAME = re.compile(
+    r"^[0-9a-f]{32}\.(?:pdf|docx|txt|md|png|jpe?g|webp|tiff?|bmp)$"
+)
 _DOCUMENT_ACCESS_SCOPE: ContextVar[frozenset[str] | None] = ContextVar(
     "document_access_scope", default=None
 )
@@ -87,7 +104,8 @@ def sanitize_filename(filename: str | None) -> str:
     leaf = leaf.strip().strip(".")[:255]
     if not leaf or Path(leaf).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise DocumentProcessingError(
-            "unsupported_file_type", "Chỉ hỗ trợ tệp PDF, DOCX, TXT hoặc Markdown."
+            "unsupported_file_type",
+            "Chỉ hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG, JPG, WEBP, TIFF hoặc BMP.",
         )
     return leaf
 
@@ -98,6 +116,13 @@ def _media_type_for_extension(extension: str) -> str:
         ".docx": DOCX_MEDIA_TYPE,
         ".txt": "text/plain",
         ".md": "text/markdown",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".tif": "image/tiff",
+        ".tiff": "image/tiff",
+        ".bmp": "image/bmp",
     }[extension]
 
 
@@ -110,6 +135,13 @@ def _validate_declared_media_type(extension: str, declared: str | None) -> None:
         ".docx": {DOCX_MEDIA_TYPE, "application/zip"},
         ".txt": {"text/plain"},
         ".md": {"text/markdown", "text/x-markdown", "text/plain"},
+        ".png": {"image/png"},
+        ".jpg": {"image/jpeg"},
+        ".jpeg": {"image/jpeg"},
+        ".webp": {"image/webp"},
+        ".tif": {"image/tiff"},
+        ".tiff": {"image/tiff"},
+        ".bmp": {"image/bmp"},
     }[extension]
     if media_type not in accepted:
         raise DocumentProcessingError(
@@ -144,7 +176,169 @@ def _limit_pages(
     return limited, truncated
 
 
-def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int | None, bool]:
+def _ocr_with_tesseract(image: Image.Image) -> str:
+    """Extract Vietnamese and English text with the lightweight local OCR engine."""
+
+    try:
+        import pytesseract
+        from pytesseract import TesseractError, TesseractNotFoundError
+    except ImportError as error:
+        raise DocumentProcessingError(
+            "ocr_unavailable", "Ứng dụng chưa cài thư viện OCR cần thiết."
+        ) from error
+
+    try:
+        text = pytesseract.image_to_string(
+            image,
+            lang="vie+eng",
+            config="--psm 3",
+            timeout=OCR_PAGE_TIMEOUT_SECONDS,
+        )
+    except TesseractNotFoundError as error:
+        raise DocumentProcessingError(
+            "ocr_unavailable", "Máy chủ chưa cài OCR. Hãy báo quản trị viên kiểm tra cấu hình."
+        ) from error
+    except RuntimeError as error:
+        raise DocumentProcessingError(
+            "ocr_timeout", "OCR mất quá nhiều thời gian. Hãy thử ảnh rõ hơn hoặc tài liệu ngắn hơn."
+        ) from error
+    except TesseractError as error:
+        detail = str(error).lower()
+        if "failed loading language" in detail or "traineddata" in detail:
+            message = "Máy chủ thiếu gói ngôn ngữ OCR tiếng Việt hoặc tiếng Anh."
+            code = "ocr_language_unavailable"
+        else:
+            message = "Không thể nhận dạng chữ trong ảnh này. Hãy thử ảnh rõ hơn."
+            code = "ocr_failed"
+        raise DocumentProcessingError(code, message) from error
+    return text
+
+
+def _paddle_ocr_pipeline():
+    """Load and reuse one CPU PaddleOCR pipeline per application process."""
+
+    global _PADDLE_OCR
+    if _PADDLE_OCR is not None:
+        return _PADDLE_OCR
+    with _PADDLE_OCR_LOCK:
+        if _PADDLE_OCR is None:
+            os.environ.setdefault("PADDLE_PDX_CACHE_HOME", "/tmp/paddlex")
+            try:
+                from paddleocr import PaddleOCR
+            except ImportError as error:
+                raise DocumentProcessingError(
+                    "paddle_ocr_unavailable",
+                    "PaddleOCR chưa được cài trên máy chủ. Hãy dùng OCR_ENGINE=tesseract hoặc cài extra paddle-ocr.",
+                ) from error
+            try:
+                _PADDLE_OCR = PaddleOCR(
+                    lang="vi",
+                    text_detection_model_name="PP-OCRv6_tiny_det",
+                    text_recognition_model_name="PP-OCRv6_tiny_rec",
+                    use_doc_orientation_classify=False,
+                    use_doc_unwarping=False,
+                    use_textline_orientation=False,
+                    device="cpu",
+                    engine="paddle",
+                )
+            except Exception as error:
+                raise DocumentProcessingError(
+                    "paddle_ocr_unavailable",
+                    "Không khởi tạo được PaddleOCR. Hãy kiểm tra gói PaddlePaddle và kết nối tải model.",
+                ) from error
+    return _PADDLE_OCR
+
+
+def _ocr_with_paddle(image: Image.Image) -> str:
+    """Run Vietnamese PP-OCRv6 tiny on a bounded PIL image."""
+
+    try:
+        import numpy as np
+
+        pipeline = _paddle_ocr_pipeline()
+        # Serialize inference because this pipeline is shared across requests.
+        with _PADDLE_OCR_LOCK:
+            results = pipeline.predict(np.asarray(image.convert("RGB")))
+        recognized: list[str] = []
+        for result in results or []:
+            payload = getattr(result, "json", None)
+            if callable(payload):
+                payload = payload()
+            if not isinstance(payload, dict):
+                continue
+            values = payload.get("res", payload).get("rec_texts", [])
+            if isinstance(values, list):
+                recognized.extend(str(value) for value in values if value)
+        return "\n".join(recognized)
+    except DocumentProcessingError:
+        raise
+    except Exception as error:
+        raise DocumentProcessingError(
+            "paddle_ocr_failed", "PaddleOCR không xử lý được ảnh này. Hãy thử ảnh rõ và thẳng hơn."
+        ) from error
+
+
+def _ocr_image(image: Image.Image) -> str:
+    """Use configured OCR, preferring PaddleOCR when available in auto mode."""
+
+    from app.config import get_settings
+
+    engine = get_settings().ocr_engine
+    if engine == "tesseract":
+        return _ocr_with_tesseract(image)
+    if engine == "paddle":
+        return _ocr_with_paddle(image)
+    try:
+        return _ocr_with_paddle(image)
+    except DocumentProcessingError as error:
+        logger.warning("PaddleOCR unavailable; falling back to Tesseract: %s", error.code)
+        return _ocr_with_tesseract(image)
+
+
+def _prepare_ocr_image(image: Image.Image) -> Image.Image:
+    """Normalize orientation, color, and dimensions before OCR inference."""
+
+    width, height = image.size
+    if width <= 0 or height <= 0 or width * height > MAX_OCR_IMAGE_PIXELS:
+        raise DocumentProcessingError(
+            "image_pixel_limit", "Ảnh vượt giới hạn xử lý OCR an toàn (40 megapixel)."
+        )
+    image = ImageOps.exif_transpose(image).convert("RGB")
+    image.thumbnail((MAX_OCR_IMAGE_EDGE, MAX_OCR_IMAGE_EDGE), Image.Resampling.LANCZOS)
+    return image
+
+
+def _render_pdf_page_for_ocr(data: bytes, page_index: int) -> Image.Image:
+    """Render a single scanned PDF page without writing it to disk."""
+
+    pdf = None
+    page = None
+    bitmap = None
+    try:
+        import pypdfium2
+
+        pdf = pypdfium2.PdfDocument(data)
+        page = pdf[page_index]
+        width, height = page.get_size()
+        if width <= 0 or height <= 0:
+            raise ValueError("PDF page has invalid dimensions")
+        scale = min(2.0, MAX_OCR_IMAGE_EDGE / max(width, height))
+        bitmap = page.render(scale=scale)
+        return bitmap.to_pil().copy().convert("RGB")
+    except Exception as error:
+        raise DocumentProcessingError(
+            "pdf_ocr_render_failed", "Không thể chuyển trang PDF scan thành ảnh để OCR."
+        ) from error
+    finally:
+        if bitmap is not None:
+            bitmap.close()
+        if page is not None:
+            page.close()
+        if pdf is not None:
+            pdf.close()
+
+
+def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
     if not data.startswith(b"%PDF-"):
         raise DocumentProcessingError(
             "mime_type_mismatch", "Nội dung tệp không phải là PDF hợp lệ."
@@ -162,10 +356,19 @@ def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int | None, bool]:
             raise DocumentProcessingError(
                 "pdf_page_limit", f"PDF vượt giới hạn {MAX_PDF_PAGES} trang."
             )
-        pages = [
-            {"page": page_number, "text": page.extract_text() or ""}
-            for page_number, page in enumerate(reader.pages, start=1)
-        ]
+        pages = []
+        ocr_pages = 0
+        truncated_by_ocr_limit = False
+        for page_number, page in enumerate(reader.pages, start=1):
+            text = page.extract_text() or ""
+            if not _normalize_text(text):
+                if ocr_pages < MAX_OCR_PDF_PAGES:
+                    image = _render_pdf_page_for_ocr(data, page_number - 1)
+                    text = _ocr_image(image)
+                    ocr_pages += 1
+                else:
+                    truncated_by_ocr_limit = True
+            pages.append({"page": page_number, "text": text})
     except DocumentProcessingError:
         raise
     except Exception as error:
@@ -173,11 +376,38 @@ def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int | None, bool]:
             "pdf_parse_failed", "Không đọc được cấu trúc PDF này."
         ) from error
     pages, truncated = _limit_pages(pages, page_count=page_count)
+    truncated = truncated or truncated_by_ocr_limit
     if not any(page["text"] for page in pages):
         raise DocumentProcessingError(
-            "pdf_no_text", "PDF không có lớp văn bản đọc được; tệp scan cần OCR."
+            "pdf_no_text", "Không nhận dạng được chữ trong PDF. Hãy thử bản rõ nét hơn."
         )
-    return pages, page_count, truncated
+    return pages, page_count, truncated, ocr_pages > 0
+
+
+def _extract_image(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(data)) as source:
+                image = _prepare_ocr_image(source)
+                text = _ocr_image(image)
+    except DocumentProcessingError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise DocumentProcessingError(
+            "image_parse_failed",
+            "Không đọc được ảnh. Hãy tải PNG, JPG, WEBP, TIFF hoặc BMP hợp lệ.",
+        ) from error
+    except Image.DecompressionBombWarning as error:
+        raise DocumentProcessingError(
+            "image_pixel_limit", "Ảnh vượt giới hạn xử lý OCR an toàn."
+        ) from error
+    pages, truncated = _limit_pages([{"page": 1, "text": text}], page_count=1)
+    if not pages[0]["text"]:
+        raise DocumentProcessingError(
+            "image_no_text", "Không tìm thấy chữ trong ảnh. Hãy thử ảnh rõ hơn hoặc thẳng hơn."
+        )
+    return pages, 1, truncated, True
 
 
 def _validate_docx_archive(data: bytes) -> None:
@@ -252,6 +482,8 @@ def _extract_plain_text(data: bytes) -> tuple[list[dict[str, Any]], int | None, 
         b"GIF87a",
         b"GIF89a",
         b"\x1f\x8b\x08",
+        b"RIFF",  # Covers WebP; image uploads are processed through the image decoder.
+        b"BM",
     )
     if data.startswith(binary_signatures):
         raise DocumentProcessingError(
@@ -287,8 +519,11 @@ def extract_document(
     if not data:
         raise DocumentProcessingError("document_empty", "Tệp tải lên rỗng.")
     _validate_declared_media_type(extension, declared_media_type)
+    ocr_used = False
     if extension == ".pdf":
-        pages, page_count, truncated = _extract_pdf(data)
+        pages, page_count, truncated, ocr_used = _extract_pdf(data)
+    elif extension in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}:
+        pages, page_count, truncated, ocr_used = _extract_image(data)
     elif extension == ".docx":
         pages, page_count, truncated = _extract_docx(data)
     else:
@@ -301,6 +536,7 @@ def extract_document(
         "page_count": page_count,
         "pages": pages,
         "truncated": truncated,
+        "ocr_used": ocr_used,
     }
 
 
@@ -356,7 +592,9 @@ class DocumentRepository:
                     page_count INTEGER,
                     pages_json TEXT NOT NULL,
                     truncated INTEGER NOT NULL DEFAULT 0 CHECK (truncated IN (0, 1)),
+                    ocr_used INTEGER NOT NULL DEFAULT 0 CHECK (ocr_used IN (0, 1)),
                     owner_id TEXT,
+                    is_demo_corpus INTEGER NOT NULL DEFAULT 0 CHECK (is_demo_corpus IN (0, 1)),
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
@@ -375,6 +613,14 @@ class DocumentRepository:
                 connection.execute("ALTER TABLE documents ADD COLUMN rag_indexed_at TEXT")
             if "owner_id" not in columns:
                 connection.execute("ALTER TABLE documents ADD COLUMN owner_id TEXT")
+            if "is_demo_corpus" not in columns:
+                connection.execute(
+                    "ALTER TABLE documents ADD COLUMN is_demo_corpus INTEGER NOT NULL DEFAULT 0"
+                )
+            if "ocr_used" not in columns:
+                connection.execute(
+                    "ALTER TABLE documents ADD COLUMN ocr_used INTEGER NOT NULL DEFAULT 0"
+                )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_documents_created ON documents(created_at DESC)"
             )
@@ -401,6 +647,10 @@ class DocumentRepository:
             "rag_indexed_at": row["rag_indexed_at"] if "rag_indexed_at" in row.keys() else None,
             "page_count": row["page_count"],
             "truncated": bool(row["truncated"]),
+            "ocr_used": bool(row["ocr_used"]) if "ocr_used" in row.keys() else False,
+            # Internal marker used by RAG to keep bundled corpus files out of user file lists.
+            "is_demo_corpus": bool(row["is_demo_corpus"])
+            if "is_demo_corpus" in row.keys() else False,
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
         }
@@ -430,8 +680,8 @@ class DocumentRepository:
                 connection.execute(
                     """INSERT INTO documents
                     (id, filename, storage_name, extension, media_type, size_bytes, status,
-                     page_count, pages_json, truncated, owner_id, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?)""",
+                     page_count, pages_json, truncated, ocr_used, owner_id, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         document_id,
                         extracted["filename"],
@@ -442,6 +692,7 @@ class DocumentRepository:
                         extracted["page_count"],
                         json.dumps(extracted["pages"], ensure_ascii=False, separators=(",", ":")),
                         int(extracted["truncated"]),
+                        int(extracted.get("ocr_used", False)),
                         owner_id,
                         timestamp,
                         timestamp,
@@ -456,7 +707,7 @@ class DocumentRepository:
         return document
 
     def save_document_if_filename_missing(
-        self, extracted: dict[str, Any], data: bytes
+        self, extracted: dict[str, Any], data: bytes, *, is_demo_corpus: bool = False
     ) -> dict[str, Any]:
         """Atomically create one shared seed document, even during concurrent startup."""
 
@@ -473,9 +724,30 @@ class DocumentRepository:
                 # Serialize the check-and-insert across app workers sharing SQLite.
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute(
-                    "SELECT * FROM documents WHERE filename = ? ORDER BY created_at, id LIMIT 1",
+                    "SELECT * FROM documents WHERE filename = ? AND is_demo_corpus = 1 "
+                    "ORDER BY created_at, id LIMIT 1",
                     (extracted["filename"],),
                 ).fetchone()
+                if row is None and is_demo_corpus:
+                    # Upgrade the old bundled handbook in place only when the stored
+                    # content matches the bundled source; never hide an unrelated upload
+                    # just because it has the same filename.
+                    serialized_pages = json.dumps(
+                        extracted["pages"], ensure_ascii=False, separators=(",", ":")
+                    )
+                    legacy = connection.execute(
+                        "SELECT * FROM documents WHERE filename = ? AND is_demo_corpus = 0 "
+                        "AND size_bytes = ? AND pages_json = ? ORDER BY created_at, id LIMIT 1",
+                        (extracted["filename"], extracted["size_bytes"], serialized_pages),
+                    ).fetchone()
+                    if legacy is not None:
+                        connection.execute(
+                            "UPDATE documents SET is_demo_corpus = 1, updated_at = ? WHERE id = ?",
+                            (timestamp, legacy["id"]),
+                        )
+                        row = connection.execute(
+                            "SELECT * FROM documents WHERE id = ?", (legacy["id"],)
+                        ).fetchone()
                 if row is not None:
                     return self._public_row(row, include_pages=False)
                 with temporary_path.open("xb") as file:
@@ -484,8 +756,8 @@ class DocumentRepository:
                 connection.execute(
                     """INSERT INTO documents
                     (id, filename, storage_name, extension, media_type, size_bytes, status,
-                     page_count, pages_json, truncated, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)""",
+                     page_count, pages_json, truncated, is_demo_corpus, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?)""",
                     (
                         document_id,
                         extracted["filename"],
@@ -496,6 +768,7 @@ class DocumentRepository:
                         extracted["page_count"],
                         json.dumps(extracted["pages"], ensure_ascii=False, separators=(",", ":")),
                         int(extracted["truncated"]),
+                        int(is_demo_corpus),
                         timestamp,
                         timestamp,
                     ),
@@ -520,18 +793,20 @@ class DocumentRepository:
         return [self._public_row(row, include_pages=False) for row in rows]
 
     def list_documents_for_owner(self, owner_id: str) -> list[dict[str, Any]]:
-        """List shared demo samples and documents owned by this visitor/account."""
+        """List user-visible shared files and documents owned by this visitor/account."""
 
         self.initialize()
         with self._connection() as connection:
             rows = connection.execute(
-                "SELECT * FROM documents WHERE owner_id IS NULL OR owner_id = ? "
+                "SELECT * FROM documents WHERE is_demo_corpus = 0 "
+                "AND (owner_id IS NULL OR owner_id = ?) "
                 "ORDER BY created_at DESC, id DESC",
                 (owner_id,),
             ).fetchall()
         documents = []
         for row in rows:
             document = self._public_row(row, include_pages=False)
+            document.pop("is_demo_corpus", None)
             document["can_delete"] = row["owner_id"] == owner_id
             documents.append(document)
         return documents
@@ -540,7 +815,8 @@ class DocumentRepository:
         self.initialize()
         with self._connection() as connection:
             rows = connection.execute(
-                "SELECT id FROM documents WHERE owner_id IS NULL OR owner_id = ?",
+                "SELECT id FROM documents WHERE is_demo_corpus = 1 "
+                "OR (is_demo_corpus = 0 AND (owner_id IS NULL OR owner_id = ?))",
                 (owner_id,),
             ).fetchall()
         return {row["id"] for row in rows}
@@ -551,10 +827,14 @@ class DocumentRepository:
         self.initialize()
         with self._connection() as connection:
             row = connection.execute(
-                "SELECT * FROM documents WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)",
+                "SELECT * FROM documents WHERE id = ? AND (is_demo_corpus = 1 "
+                "OR (is_demo_corpus = 0 AND (owner_id IS NULL OR owner_id = ?)))",
                 (document_id, owner_id),
             ).fetchone()
-        return self._public_row(row, include_pages=include_pages) if row else None
+        document = self._public_row(row, include_pages=include_pages) if row else None
+        if document:
+            document.pop("is_demo_corpus", None)
+        return document
 
     def get_document_owner(self, document_id: str) -> str | None:
         self.initialize()
@@ -680,7 +960,7 @@ def build_document_read_result(
 async def read_uploaded_document(
     document_id: str, max_chars: int = READ_DOCUMENT_DEFAULT_CHARS
 ) -> str:
-    """Read an uploaded PDF, DOCX, TXT, or Markdown document by its document ID."""
+    """Read an uploaded PDF, DOCX, TXT, Markdown, or OCR-processed image by document ID."""
 
     from app.config import get_settings
 
@@ -722,6 +1002,7 @@ async def list_uploaded_documents() -> str:
     documents = filter_accessible_documents(
         await asyncio.to_thread(repository.list_documents)
     )
+    documents = [item for item in documents if not item.get("is_demo_corpus")]
     result = {
         "ok": True,
         "count": len(documents),

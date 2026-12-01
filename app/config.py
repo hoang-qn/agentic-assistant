@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     rag_min_relevance_score: float = Field(default=0.55, ge=0, le=1)
     rag_rerank_enabled: bool = True
     rag_rerank_score_margin: float = Field(default=0.5, ge=0)
+    ocr_engine: str = "auto"
     max_context_messages: int = Field(default=24, ge=4, le=200)
     max_context_chars: int = Field(default=6_000, ge=4_000, le=120_000)
     context_compact_threshold: float = Field(default=0.8, gt=0, lt=1)
@@ -110,6 +111,14 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_vllm_base_url(cls, value: str) -> str:
         return value.strip().rstrip("/")
+
+    @field_validator("ocr_engine")
+    @classmethod
+    def normalize_ocr_engine(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in {"auto", "paddle", "tesseract"}:
+            raise ValueError("OCR_ENGINE must be auto, paddle, or tesseract.")
+        return value
 
     @field_validator("default_timezone")
     @classmethod

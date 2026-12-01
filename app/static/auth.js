@@ -34,6 +34,12 @@ if (config.auth_enabled && config.firebase_config) {
   let verificationPoll = null;
   let verificationCheckInFlight = false;
 
+  function setAccountStatus(message, { error = false } = {}) {
+    status.textContent = message;
+    status.classList.toggle("is-error", error);
+    status.hidden = !message;
+  }
+
   async function checkEmailVerification(user, announcePending = true) {
     if (!user || verificationCheckInFlight) return;
     verificationCheckInFlight = true;
@@ -76,7 +82,7 @@ if (config.auth_enabled && config.firebase_config) {
     verificationPanel.hidden = false;
     verificationEmail.textContent = user.email || email.value;
     verificationStatus.textContent = message;
-    status.textContent = "";
+    setAccountStatus("");
     document.querySelector("#account-close").textContent = "Tiếp tục dùng thử";
     startVerificationPolling(user);
   }
@@ -99,11 +105,16 @@ if (config.auth_enabled && config.firebase_config) {
       "auth/weak-password": "Mật khẩu chưa đủ mạnh. Hãy chọn mật khẩu dài hơn.",
       "auth/invalid-email": "Địa chỉ email chưa đúng định dạng.",
       "auth/invalid-credential": "Email hoặc mật khẩu không đúng.",
+      "auth/wrong-password": "Email hoặc mật khẩu không đúng.",
+      "auth/user-not-found": "Không tìm thấy tài khoản với email này.",
       "auth/too-many-requests": "Bạn thử quá nhiều lần. Hãy chờ một chút rồi thử lại.",
       "auth/popup-closed-by-user": "Cửa sổ đăng nhập Google đã bị đóng.",
       "auth/popup-blocked": "Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép popup rồi thử lại.",
     };
-    status.textContent = messages[error.code] || error.message || "Không thể hoàn tất yêu cầu. Hãy thử lại.";
+    setAccountStatus(
+      messages[error.code] || error.message || "Không thể hoàn tất yêu cầu. Hãy thử lại.",
+      { error: true },
+    );
   }
 
   function setMode(isRegister) {
@@ -117,7 +128,7 @@ if (config.auth_enabled && config.firebase_config) {
     modeButton.textContent = register ? "Đã có tài khoản? Đăng nhập" : "Tạo tài khoản";
     resetButton.hidden = register;
     password.autocomplete = register ? "new-password" : "current-password";
-    status.textContent = "";
+    setAccountStatus("");
   }
 
   async function establishSession(user) {
@@ -145,7 +156,7 @@ if (config.auth_enabled && config.firebase_config) {
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    status.textContent = "Đang xử lý…";
+    setAccountStatus("Đang xử lý…");
     submitButton.disabled = true;
     googleButton.disabled = true;
     try {
@@ -168,7 +179,7 @@ if (config.auth_enabled && config.firebase_config) {
     const user = auth.currentUser;
     if (!user) {
       setMode(false);
-      status.textContent = "Hãy đăng nhập lại sau khi xác minh email.";
+      setAccountStatus("Hãy đăng nhập lại sau khi xác minh email.", { error: true });
       return;
     }
     verificationStatus.textContent = "Đang kiểm tra trạng thái xác minh…";
@@ -202,16 +213,16 @@ if (config.auth_enabled && config.firebase_config) {
     setMode(false);
   });
   document.querySelector("#account-reset").addEventListener("click", async () => {
-    if (!email.value) { status.textContent = "Nhập email trước khi đặt lại mật khẩu."; return; }
+    if (!email.value) { setAccountStatus("Nhập email trước khi đặt lại mật khẩu.", { error: true }); return; }
     try {
       await sendPasswordResetEmail(auth, email.value);
-      status.textContent = "Nếu email có tài khoản, bạn sẽ nhận được hướng dẫn đặt lại mật khẩu.";
+      setAccountStatus("Nếu email có tài khoản, bạn sẽ nhận được hướng dẫn đặt lại mật khẩu.");
     } catch (_) {
-      status.textContent = "Không gửi được yêu cầu. Hãy thử lại sau.";
+      setAccountStatus("Không gửi được yêu cầu. Hãy thử lại sau.", { error: true });
     }
   });
   document.querySelector("#account-google").addEventListener("click", async () => {
-    status.textContent = "Đang mở đăng nhập Google…";
+    setAccountStatus("Đang mở đăng nhập Google…");
     googleButton.disabled = true;
     submitButton.disabled = true;
     try {
@@ -233,7 +244,7 @@ if (config.auth_enabled && config.firebase_config) {
     if (response.ok) location.reload();
     else {
       status.hidden = false;
-      status.textContent = "Không thể đăng xuất. Hãy thử lại.";
+      setAccountStatus("Không thể đăng xuất. Hãy thử lại.", { error: true });
     }
   });
   document.querySelector("#account-delete-open").addEventListener("click", () => {
@@ -332,6 +343,6 @@ if (config.auth_enabled && config.firebase_config) {
     if (redirect) await establishSession(redirect.user);
   } catch (error) {
     dialog.showModal();
-    status.textContent = error.message || "Không thể hoàn tất đăng nhập Google.";
+    setAccountStatus(error.message || "Không thể hoàn tất đăng nhập Google.", { error: true });
   }
 }

@@ -7,9 +7,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie \
+    && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir uv
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project --extra paddle-ocr \
+    && uv pip install --python /app/.venv/bin/python --index-url \
+      https://www.paddlepaddle.org.cn/packages/stable/cpu/ "paddlepaddle==3.2.0"
 COPY app/ ./app/
 COPY skills/ ./skills/
 COPY config/mcp_servers.example.json ./config/mcp_servers.example.json

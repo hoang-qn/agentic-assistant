@@ -32,7 +32,7 @@ from app.auth import SESSION_SECONDS, AuthStore, FirebaseTokenVerifier
 from app.browser import browser_sessions
 from app.config import Settings, gemini_chat_model_options, get_settings
 from app.demo import DemoStore, visitor_hash
-from app.demo_corpus import ensure_sample_handbook
+from app.demo_corpus import ensure_demo_corpus
 from app.documents import (
     MAX_DOCUMENT_PREVIEW_CHARS,
     DocumentProcessingError,
@@ -311,9 +311,9 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         await asyncio.to_thread(action_store.initialize)
         if demo_store:
             await asyncio.to_thread(demo_store.initialize)
-            # Seed a small fictional handbook; regular pending-document startup indexing
-            # below makes it searchable without enabling public uploads.
-            await asyncio.to_thread(ensure_sample_handbook, document_store)
+            # Seed the hidden, fictional RAG corpus; pending-document indexing below
+            # makes it searchable while keeping it out of user document lists.
+            await asyncio.to_thread(ensure_demo_corpus, document_store)
             await cleanup_expired_demo_conversations()
 
             async def periodic_demo_cleanup() -> None:

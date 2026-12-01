@@ -101,12 +101,17 @@ connection to a checked public IP, revalidates redirects, extracts readable text
 downloads and model input. Fetched page titles, final URLs, retrieval timestamps, and excerpts
 are added to the same citation list as search results.
 
-The sidebar uploads PDF, DOCX, TXT, and Markdown files by file picker or drag-and-drop. Files are
-limited to 10 MB by default (`MAX_UPLOAD_BYTES`), stored under `UPLOAD_DIR` with random internal
-names, and listed in the local SQLite database. You can preview or delete an uploaded file. PDF
-text is extracted page by page; DOCX/TXT/MD text is extracted as a document. Scanned PDFs without a
-text layer need OCR and are reported as unsupported. Ask about an uploaded document in chat; the
-agent can read its extracted text and refer to PDF page numbers. Uploads are indexed in the
+The sidebar uploads PDF, DOCX, TXT, Markdown, and PNG/JPG/WEBP/TIFF/BMP images by file picker or
+drag-and-drop. Files are limited to 10 MB by default (`MAX_UPLOAD_BYTES`), stored under `UPLOAD_DIR`
+with random internal names, and listed in the local SQLite database. You can preview or delete an
+uploaded file. PDF text is extracted page by page; blank-text scan pages and uploaded images use
+PaddleOCR PP-OCRv6 tiny for Vietnamese text when installed, with Tesseract as a configurable fallback.
+Set `OCR_ENGINE=paddle` to require PaddleOCR, `tesseract` to use only Tesseract, or `auto` to prefer
+PaddleOCR when available. PaddleOCR model weights download on first use into temporary storage.
+OCR is limited to 15 scan pages per PDF and 40 megapixels per image; Tesseract has a 12-second
+timeout per page.
+DOCX/TXT/MD text is extracted as a document. Ask about an uploaded document in chat; the agent can
+read its extracted text and refer to PDF page numbers. Uploads are indexed in the
 persistent local Chroma store using FastEmbed multilingual embeddings; hybrid BM25/vector search
 and a local ColBERT reranker select evidence. The persistent Chroma client stores vectors on disk
 for this local installation; switch to server-backed Chroma before production or shared hosting.

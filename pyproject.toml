@@ -17,6 +17,9 @@ dependencies = [
     "httpcore>=1.0,<2.0",
     "python-multipart>=0.0.20,<1.0",
     "pypdf>=5.0,<7.0",
+    "pypdfium2>=4.30,<5.0",
+    "pillow>=10.0,<14.0",
+    "pytesseract>=0.3.13,<1.0",
     "python-docx>=1.1,<2.0",
     "chromadb>=1.0,<2.0",
     "fastembed>=0.7,<1.0",
@@ -33,6 +36,7 @@ dev = [
 ]
 mcp = ["mcp>=2.0,<3.0"]
 browser = ["playwright>=1.50,<2.0"]
+paddle-ocr = ["paddleocr>=3.7,<4.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

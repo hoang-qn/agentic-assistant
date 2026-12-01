@@ -94,10 +94,13 @@ def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> N
             "/api/chat/stream", json={"message": "Again", "provider": "gemini"}
         ).status_code == 429
         assert first.get("/api/actions").status_code == 403
-        sample_docs = first.get("/api/files").json()
-        assert [item["filename"] for item in sample_docs] == [
-            "sample_employee_handbook.md"
-        ]
+        # Bundled examples are searchable context, not user-uploaded documents.
+        assert first.get("/api/files").json() == []
+        corpus_ids = {
+            item["id"] for item in app.state.document_store.list_documents()
+            if item.get("is_demo_corpus")
+        }
+        assert corpus_ids
         sample = extract_document("sample.txt", b"Public sample", "text/plain")
         stored = app.state.document_store.save_document(sample, b"Public sample")
         app.state.document_store.set_rag_status(stored["id"], "indexed")
@@ -127,4 +130,5 @@ def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> N
             assert third.post(
                 "/api/chat/stream", json={"message": "Hello", "provider": "gemini"}
             ).status_code == 429
-    assert rag_index.indexed == ["sample_employee_handbook.md", "a.txt"]
+    assert "sample_employee_handbook.md" in rag_index.indexed
+    assert "a.txt" in rag_index.indexed

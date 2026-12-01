@@ -10,6 +10,14 @@ tách theo trình duyệt khách hoặc tài khoản đăng nhập; tài liệu 
 bị xóa khi instance khởi động lại hoặc deploy revision mới, vì vậy không tải tài liệu nhạy
 cảm hoặc cần lưu lâu dài. Ghi nhớ, MCP và các hành động vẫn tắt trong demo.
 
+Tài liệu hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG/JPG/WEBP/TIFF/BMP. PDF có text được trích xuất
+trực tiếp; trang scan và ảnh được OCR bằng PaddleOCR PP-OCRv6 tiny tiếng Việt trên CPU, với
+Tesseract tiếng Việt/Anh làm fallback. Không cần GPU hoặc API key. `OCR_ENGINE=auto` (mặc định)
+ưu tiên PaddleOCR, `OCR_ENGINE=paddle` bắt buộc PaddleOCR, còn `OCR_ENGINE=tesseract` chỉ dùng
+Tesseract. PaddleOCR tải model ở lần OCR đầu tiên và cache trên ổ tạm từng instance; lần đầu có
+thể lâu hơn. Mỗi PDF chỉ OCR tối đa 15 trang scan, mỗi ảnh tối đa 40 megapixel. OCR chạy trong request tải
+tệp nên phù hợp với tài liệu demo ngắn; PDF dài hoặc nhiều ảnh tải cùng lúc có thể mất lâu hơn.
+
 ## Trước khi deploy
 
 1. Tạo một project PostgreSQL trên Neon. Lưu connection string **pooled**, có
@@ -187,9 +195,10 @@ curl -fsS "$URL/health"
 curl -fsS "$URL/api/config"
 ```
 
-Mở `$URL` trên trình duyệt và gửi một tin nhắn ngắn bằng Gemini. Hỏi về sổ tay mẫu, chẳng
-hạn “Nhân viên mới cần hoàn thành khóa học nào và trong thời hạn bao lâu?”. Lần lập chỉ mục
-đầu có thể mất thêm thời gian để tải model embedding. Tải lại trang để kiểm tra cuộc trò
+Mở `$URL` trên trình duyệt và gửi một tin nhắn ngắn bằng Gemini. Hỏi về kho demo, chẳng
+hạn “Nhân viên mới cần hoàn thành khóa học nào và trong thời hạn bao lâu?”. Tài liệu demo
+được nạp vào RAG nhưng ẩn khỏi danh sách tệp cá nhân. Lần lập chỉ mục đầu có thể mất thêm
+thời gian để tải model embedding và lập chỉ mục toàn bộ corpus. Tải lại trang để kiểm tra cuộc trò
 chuyện còn được lưu. Mở một phiên trình duyệt khác để xác nhận phiên đó không xem được cuộc
 trò chuyện của khách trước. Nếu đã cấu hình Tavily, thử một câu hỏi cần tìm kiếm web. Nếu
 ứng dụng không khởi động hoặc yêu cầu bị lỗi, xem log bằng lệnh:

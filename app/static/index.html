@@ -132,6 +132,9 @@
       .account-dialog .account-links { display: flex; justify-content: space-between; gap: 12px; }
       .account-dialog .account-links button { min-height: 32px; padding: 2px 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; }
       .account-dialog p { margin: 3px 0; font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
+      .account-dialog #account-status[hidden] { display: none !important; }
+      .account-dialog #account-status.is-error { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 !important; padding: 12px 14px; border: 1px solid #f2c7c3; border-radius: 10px; background: #fff4f2; color: #b42318 !important; font-size: 14px; font-weight: 600; }
+      .account-dialog #account-status.is-error::before { content: "!"; display: grid; flex: 0 0 20px; width: 20px; height: 20px; place-items: center; margin-top: 1px; border-radius: 50%; background: #b42318; color: white; font-size: 13px; font-weight: 750; }
       .account-verification { display: grid; gap: 10px; padding: 16px; border: 1px solid #cfe5da; border-radius: 12px; background: #f2faf6; }
       .account-verification[hidden] { display: none; }
       .account-verification h3 { margin: 0; color: #225f4e; font-size: 17px; }
@@ -967,7 +970,7 @@
 
       <footer class="composer-wrap">
         <form id="chat-form" class="composer">
-          <input id="document-file-input" class="document-file-input" type="file" accept=".pdf,.docx,.txt,.md" multiple>
+          <input id="document-file-input" class="document-file-input" type="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp" multiple>
           <label class="sr-only" for="message-input">Tin nhắn của bạn</label>
           <textarea id="message-input" name="message" rows="1" maxlength="3000" placeholder="Nhắn tin cho Agentic Assistant..." autocomplete="off" required></textarea>
           <div class="composer-toolbar">
@@ -1082,7 +1085,7 @@
             <button id="account-delete-cancel" type="button">Hủy</button>
           </div>
         </section>
-        <p id="account-status" role="status" aria-live="polite"></p>
+        <p id="account-status" role="status" aria-live="assertive" hidden></p>
         <button id="account-close" type="button">Tiếp tục dùng thử</button>
       </form>
     </dialog>
@@ -1284,10 +1287,10 @@
       function updateProviderHint() {
         const hints = {
           cloud: "Cloud: tin nhắn được gửi tới OpenAI.",
-          gemini: `Gemini: ${geminiModelSelect.selectedOptions[0]?.textContent || "chọn model"}. Cần GEMINI_API_KEY trong .env.`,
           local: "Local: tin nhắn được gửi tới server vLLM đã cấu hình.",
         };
         geminiModelSelect.hidden = providerSelect.value !== "gemini";
+        providerHint.hidden = demoMode || providerSelect.value === "gemini";
         providerHint.textContent = hints[providerSelect.value] || hints.cloud;
       }
 
@@ -1321,7 +1324,6 @@
         document.querySelector(".brand-note").textContent = "Bản demo công khai";
         updateDemoNotice(currentRole);
         updateProviderHint();
-        providerHint.textContent = "Bản demo dùng Gemini · bạn có thể chọn model tại đây.";
       }
 
       function updateDemoNotice(role) {
@@ -1336,7 +1338,7 @@
         const audience = role === "owner" ? "Chủ dự án" : isGuest ? "Khách dùng thử" : "Tài khoản";
         const history = isGuest ? "lịch sử riêng theo trình duyệt" : "lịch sử riêng theo tài khoản";
         const documentLimit = demoUsageLimits.demo_max_documents_per_owner || 5;
-        documentStatus.textContent = `${audience}: ${history} · tối đa ${chatLimit || "—"} lượt chat, ${conversationLimit || "—"} cuộc trò chuyện và ${documentLimit} tài liệu. Tài liệu riêng theo tài khoản/trình duyệt; ghi nhớ đang tắt.`;
+        documentStatus.textContent = `${audience}: ${history} · tối đa ${chatLimit || "—"} lượt chat, ${conversationLimit || "—"} cuộc trò chuyện và ${documentLimit} tài liệu. Tài liệu riêng theo tài khoản/trình duyệt.`;
       }
 
       window.agenticRefreshAccount = async () => {
@@ -1366,8 +1368,12 @@
         document.querySelector("#account-google").hidden = signedIn;
         document.querySelector("#account-divider").hidden = signedIn;
         document.querySelector("#account-links").hidden = signedIn;
-        document.querySelector("#account-status").hidden = signedIn;
-        if (signedIn) document.querySelector("#account-status").textContent = "";
+        const accountStatus = document.querySelector("#account-status");
+        if (signedIn) {
+          accountStatus.textContent = "";
+          accountStatus.classList.remove("is-error");
+        }
+        accountStatus.hidden = signedIn || !accountStatus.textContent.trim();
         document.querySelector("#account-logout").hidden = !signedIn;
         document.querySelector("#account-delete-open").hidden = !signedIn;
         if (!signedIn) document.querySelector("#account-delete-panel").hidden = true;
@@ -1703,7 +1709,8 @@
             error: "Lỗi lập chỉ mục",
           };
           const ragLabel = ragLabels[stored.rag_status] || "Chưa lập chỉ mục";
-          meta.textContent = `${String(stored.extension || "").replace(".", "").toUpperCase()} · ${formatFileSize(stored.size_bytes)}${pageCount} · ${ragLabel}`;
+          const ocrLabel = stored.ocr_used ? " · Đã OCR" : "";
+          meta.textContent = `${String(stored.extension || "").replace(".", "").toUpperCase()} · ${formatFileSize(stored.size_bytes)}${pageCount}${ocrLabel} · ${ragLabel}`;
           if (stored.rag_error) meta.title = stored.rag_error;
           const actions = document.createElement("div");
           actions.className = "document-card-actions";
