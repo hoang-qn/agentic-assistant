@@ -98,7 +98,8 @@ class DemoStore:
         with self._connect() as connection:
             rows = connection.execute(
                 "SELECT conversation_id FROM demo_conversation_owners "
-                "WHERE created_at < datetime('now', '-7 days')"
+                "WHERE created_at < datetime('now', '-7 days') "
+                "AND visitor_hash NOT LIKE 'user:%'"
             ).fetchall()
         return [row[0] for row in rows]
 

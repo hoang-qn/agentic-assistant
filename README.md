@@ -48,10 +48,19 @@ chat requests and ten new conversations per UTC day by default; the whole demo h
 and 200-conversation daily cap. These caps bound API use but visitors can exhaust the shared cap.
 
 The public demo disables document uploads and changes, long-term memory, MCP, browser, Gmail,
-calendar, task and notification actions. It leaves chat, calculator, date/time, Tavily web
-search and read-only access to the bundled fictional handbook available. Its extracted text and
+calendar, task and notification actions. It leaves chat, calculator, date/time, weather,
+currency conversion, Tavily web search and read-only access to the bundled fictional handbook
+available. Its extracted text and
 vector index live on the instance's temporary disk and are recreated at startup. Rate limits and
 visitor cookies are suitable for a small public preview, not a multi-user production account system.
+
+Optional Firebase Authentication adds email/password registration, Google sign-in, verified
+email accounts, password recovery, server-side sessions and separate conversation histories for
+guests and signed-in users. Set `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, and
+`FIREBASE_AUTH_DOMAIN` in the public demo environment, then set `OWNER_FIREBASE_UID` to the
+verified owner's Firebase UID. See [deploy/CLOUD_RUN.md](deploy/CLOUD_RUN.md). This initial
+account layer does not unlock persistent private uploads, memories, MCP or external actions;
+those remain disabled on the public deployment until they have per-account storage and credentials.
 
 For an always-on VM, create a dedicated non-root `agentic` user, copy the project to
 `/opt/agentic-assistant`, install dependencies in `.venv`, and create a writable

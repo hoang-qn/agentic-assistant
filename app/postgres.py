@@ -182,7 +182,8 @@ class PostgresDemoStore:
         with self._connection() as connection:
             rows = connection.execute(
                 "SELECT conversation_id FROM demo_conversation_owners "
-                "WHERE created_at < NOW() - INTERVAL '7 days'"
+                "WHERE created_at < NOW() - INTERVAL '7 days' "
+                "AND visitor_hash NOT LIKE 'user:%'"
             ).fetchall()
         return [row[0] for row in rows]
 

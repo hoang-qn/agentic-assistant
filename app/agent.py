@@ -1050,7 +1050,8 @@ async def stream_conversation_response(
     if settings.demo_mode:
         safe_names = {
             "calculator", "simple_interest", "datetime_tool", "web_search", "web_fetch",
-            "read_uploaded_document", "search_knowledge_base",
+            "read_uploaded_document", "search_knowledge_base", "weather_lookup",
+            "currency_convert",
         }
         available_tools = [tool for tool in available_tools if tool.name in safe_names]
     from app.mcp_integration import agent_mcp_tools

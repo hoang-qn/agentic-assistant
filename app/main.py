@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 from app import agent
 from app.actions import ActionStore, approve_action
 from app.agent import MissingAPIKeyError, MissingGeminiAPIKeyError
+from app.auth import SESSION_SECONDS, AuthStore, FirebaseTokenVerifier
 from app.browser import browser_sessions
 from app.config import Settings, gemini_chat_model_options, get_settings
 from app.demo import DemoStore, visitor_hash
@@ -88,6 +89,10 @@ class RenameConversationRequest(BaseModel):
         if not value.strip():
             raise ValueError("Title must contain at least one non-whitespace character.")
         return value.strip()
+
+
+class SessionLoginRequest(BaseModel):
+    id_token: str = Field(min_length=100, max_length=8192)
 
 
 def encode_sse(event: str, payload: dict[str, Any]) -> str:
@@ -254,6 +259,12 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     else:
         conversation_store = ConversationStore(app_settings.database_path)
         demo_store = DemoStore(app_settings.database_path) if app_settings.demo_mode else None
+    auth_enabled = bool(app_settings.firebase_project_id and app_settings.firebase_web_api_key)
+    auth_store = AuthStore(database_url or app_settings.database_path) if auth_enabled else None
+    firebase_verifier = (
+        FirebaseTokenVerifier(app_settings.firebase_project_id)
+        if auth_enabled and app_settings.firebase_project_id else None
+    )
     document_store = DocumentRepository(app_settings.database_path, app_settings.upload_dir)
     document_index = rag_index or get_rag_index(app_settings)
     memory_store = MemoryRepository(app_settings.database_path)
@@ -273,6 +284,9 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     def demo_owner(request: Request) -> str:
         return request.state.demo_owner
 
+    def owner_limit(request: Request, guest_limit: int, user_limit: int) -> int:
+        return user_limit if getattr(request.state, "auth_user", None) else guest_limit
+
     def require_demo_owner(request: Request, conversation_id: str) -> None:
         if demo_store and not demo_store.owns(conversation_id, demo_owner(request)):
             raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
@@ -283,9 +297,13 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        application.state.document_index_tasks = set()
+        if not hasattr(application.state, "document_index_tasks"):
+            application.state.document_index_tasks = set()
+            application.state.document_index_ids = set()
         demo_cleanup_task = None
         await conversation_store.initialize()
+        if auth_store:
+            await asyncio.to_thread(auth_store.initialize)
         await asyncio.to_thread(document_store.initialize)
         await asyncio.to_thread(memory_store.initialize)
         await asyncio.to_thread(action_store.initialize)
@@ -309,6 +327,8 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             document_store.list_documents_by_rag_status, ("pending", "indexing")
         )
         for stored in pending:
+            if stored["id"] in application.state.document_index_ids:
+                continue
             if stored["rag_status"] == "indexing":
                 await asyncio.to_thread(document_store.set_rag_status, stored["id"], "pending")
             task = asyncio.create_task(
@@ -317,7 +337,11 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 )
             )
             application.state.document_index_tasks.add(task)
-            task.add_done_callback(application.state.document_index_tasks.discard)
+            application.state.document_index_ids.add(stored["id"])
+            def clear_index_task(done_task, document_id=stored["id"]):
+                application.state.document_index_tasks.discard(done_task)
+                application.state.document_index_ids.discard(document_id)
+            task.add_done_callback(clear_index_task)
         try:
             yield
         finally:
@@ -363,6 +387,17 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     if demo_store:
         @application.middleware("http")
         async def demo_visitor_cookie(request: Request, call_next):
+            session = None
+            if auth_store:
+                session = await asyncio.to_thread(
+                    auth_store.get, request.cookies.get("agentic_session", "")
+                )
+            request.state.auth_user = session
+            if session and request.method not in {"GET", "HEAD", "OPTIONS"}:
+                if request.url.path != "/api/auth/session":
+                    supplied = request.headers.get("x-agentic-csrf", "")
+                    if not secrets.compare_digest(supplied, session["csrf"]):
+                        return JSONResponse({"detail": "Phiên thiếu mã bảo vệ."}, status_code=403)
             path = request.url.path
             if (
                 path.startswith("/api/actions")
@@ -380,7 +415,9 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             )
             if fresh:
                 token = secrets.token_urlsafe(32)
-            request.state.demo_owner = visitor_hash(token)
+            request.state.demo_owner = (
+                f"user:{session['uid']}" if session else visitor_hash(token)
+            )
             response = await call_next(request)
             if fresh:
                 response.set_cookie(
@@ -401,7 +438,65 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             "max_upload_bytes": app_settings.max_upload_bytes,
             "gemini_default_model": app_settings.gemini_model,
             "gemini_models": gemini_chat_model_options(app_settings.gemini_model),
+            "auth_enabled": auth_enabled,
+            "firebase_config": (
+                {"apiKey": app_settings.firebase_web_api_key,
+                 "authDomain": app_settings.firebase_auth_domain,
+                 "projectId": app_settings.firebase_project_id}
+                if auth_enabled else None
+            ),
         }
+
+    @application.get("/api/auth/me", tags=["auth"])
+    async def auth_me(request: Request) -> dict[str, Any]:
+        user = getattr(request.state, "auth_user", None)
+        if not user:
+            return {"role": "guest", "email": None}
+        return {"role": "owner" if user["uid"] == app_settings.owner_firebase_uid else "user",
+                "email": user["email"]}
+
+    @application.post("/api/auth/session", tags=["auth"])
+    async def create_auth_session(payload: SessionLoginRequest, request: Request) -> Response:
+        if not auth_store or not firebase_verifier:
+            raise HTTPException(status_code=503, detail="Đăng nhập chưa được cấu hình.")
+        origin = request.headers.get("origin")
+        expected_origin = (
+            f"{'https' if app_settings.demo_cookie_secure else 'http'}://"
+            f"{request.headers.get('host')}"
+        )
+        if origin and origin != expected_origin:
+            raise HTTPException(status_code=403, detail="Nguồn yêu cầu không hợp lệ.")
+        try:
+            claims = await firebase_verifier.verify(payload.id_token)
+        except ValueError as error:
+            raise HTTPException(status_code=401, detail="Phiên đăng nhập không hợp lệ.") from error
+        if not claims.get("email_verified"):
+            raise HTTPException(status_code=403, detail="Hãy xác minh email trước khi đăng nhập.")
+        auth_age = int(time.time()) - int(claims["auth_time"])
+        if not 0 <= auth_age <= 300:
+            raise HTTPException(status_code=401, detail="Hãy đăng nhập lại để tạo phiên mới.")
+        token, csrf = await asyncio.to_thread(
+            auth_store.create, claims["sub"], str(claims.get("email", ""))
+        )
+        old_token = request.cookies.get("agentic_session", "")
+        if old_token:
+            await asyncio.to_thread(auth_store.revoke, old_token)
+        response = JSONResponse({"role": "owner" if claims["sub"] == app_settings.owner_firebase_uid
+                                 else "user", "email": claims.get("email")})
+        response.set_cookie("agentic_session", token, max_age=SESSION_SECONDS,
+                            secure=app_settings.demo_cookie_secure, httponly=True, samesite="lax")
+        response.set_cookie("agentic_csrf", csrf, max_age=SESSION_SECONDS,
+                            secure=app_settings.demo_cookie_secure, httponly=False, samesite="lax")
+        return response
+
+    @application.delete("/api/auth/session", tags=["auth"])
+    async def delete_auth_session(request: Request) -> Response:
+        if auth_store:
+            await asyncio.to_thread(auth_store.revoke, request.cookies.get("agentic_session", ""))
+        response = Response(status_code=204)
+        response.delete_cookie("agentic_session")
+        response.delete_cookie("agentic_csrf")
+        return response
 
     @application.get("/api/skills", tags=["skills"])
     async def list_skills() -> list[dict[str, Any]]:
@@ -470,7 +565,8 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     ) -> dict[str, Any]:
         if demo_store and not await asyncio.to_thread(
             demo_store.consume_creation, demo_owner(request),
-            app_settings.demo_daily_conversations_per_visitor,
+            owner_limit(request, app_settings.demo_daily_conversations_per_visitor,
+                        app_settings.auth_daily_conversations_per_user),
             app_settings.demo_daily_conversations_total,
         ):
             raise HTTPException(status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay.")
@@ -687,12 +783,15 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             require_demo_owner(request, payload.conversation_id)
         if demo_store and not await asyncio.to_thread(
             demo_store.consume_chat, demo_owner(request),
-            app_settings.demo_daily_chats_per_visitor, app_settings.demo_daily_chats_total,
+            owner_limit(request, app_settings.demo_daily_chats_per_visitor,
+                        app_settings.auth_daily_chats_per_user),
+            app_settings.demo_daily_chats_total,
         ):
             raise HTTPException(status_code=429, detail="Đã hết lượt chat demo hôm nay.")
         if demo_store and payload.conversation_id is None and not await asyncio.to_thread(
             demo_store.consume_creation, demo_owner(request),
-            app_settings.demo_daily_conversations_per_visitor,
+            owner_limit(request, app_settings.demo_daily_conversations_per_visitor,
+                        app_settings.auth_daily_conversations_per_user),
             app_settings.demo_daily_conversations_total,
         ):
             raise HTTPException(status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay.")

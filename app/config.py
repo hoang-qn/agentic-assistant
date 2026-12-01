@@ -39,10 +39,16 @@ class Settings(BaseSettings):
     app_name: str = "Agentic Assistant"
     demo_mode: bool = False
     demo_cookie_secure: bool = True
+    firebase_project_id: str | None = None
+    firebase_web_api_key: str | None = None
+    firebase_auth_domain: str | None = None
+    owner_firebase_uid: str | None = None
     demo_daily_chats_per_visitor: int = Field(default=10, ge=1, le=1000)
     demo_daily_chats_total: int = Field(default=200, ge=1, le=100000)
     demo_daily_conversations_per_visitor: int = Field(default=10, ge=1, le=1000)
     demo_daily_conversations_total: int = Field(default=200, ge=1, le=100000)
+    auth_daily_chats_per_user: int = Field(default=30, ge=1, le=1000)
+    auth_daily_conversations_per_user: int = Field(default=30, ge=1, le=1000)
     openai_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     tavily_api_key: SecretStr | None = None
@@ -116,6 +122,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def rag_overlap_must_be_smaller_than_chunk(self) -> Settings:
+        if bool(self.firebase_project_id) != bool(self.firebase_web_api_key):
+            raise ValueError("FIREBASE_PROJECT_ID and FIREBASE_WEB_API_KEY must be set together.")
+        if self.firebase_project_id and not self.demo_mode:
+            raise ValueError("Firebase login currently requires DEMO_MODE=true.")
         if self.rag_chunk_overlap >= self.rag_chunk_size:
             raise ValueError("RAG_CHUNK_OVERLAP must be smaller than RAG_CHUNK_SIZE.")
         if self.database_url is not None and not self.demo_mode:

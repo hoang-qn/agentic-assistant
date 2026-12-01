@@ -80,6 +80,28 @@ Nếu Tavily đã được cấu hình, thêm `,TAVILY_API_KEY=agentic-demo-tavi
 giá trị của `--set-secrets`. Deploy từ source sử dụng Cloud Build và Artifact Registry;
 hãy theo dõi mức sử dụng của các dịch vụ đó cùng Cloud Run và Neon.
 
+## Bật đăng ký và đăng nhập (Firebase Authentication)
+
+Tạo Firebase project gắn với Google Cloud project của Cloud Run, thêm Web app, bật
+**Authentication → Sign-in method → Email/Password** và **Google**. Thêm tên miền chính xác
+của Cloud Run vào **Authentication → Settings → Authorized domains**. Lấy `Project ID`,
+`Web API key` và `authDomain` trong cấu hình Web app. Đây là cấu hình công khai cho SDK;
+Gemini, Tavily và Neon URL vẫn phải nằm trong Secret Manager.
+
+Sau khi người chủ đã đăng ký và xác minh email, lấy Firebase UID của tài khoản đó tại
+**Authentication → Users**. Chỉ UID này được nhận vai trò `owner` từ cấu hình server.
+
+```bash
+gcloud run services update agentic-assistant-demo \
+  --region asia-southeast1 \
+  --update-env-vars="FIREBASE_PROJECT_ID=YOUR_FIREBASE_PROJECT_ID,FIREBASE_WEB_API_KEY=YOUR_WEB_API_KEY,FIREBASE_AUTH_DOMAIN=YOUR_AUTH_DOMAIN,OWNER_FIREBASE_UID=YOUR_OWNER_UID"
+```
+
+Nếu chưa có UID chủ, có thể bật ba biến `FIREBASE_*` trước, tạo tài khoản, rồi thêm
+`OWNER_FIREBASE_UID` bằng lệnh update tiếp theo. Bật auth không tự mở các chức năng ghi
+dữ liệu của bản demo: tài liệu người dùng, memory, MCP và action vẫn khóa cho tới khi
+chúng được chuyển sang lưu trữ và phân quyền riêng cho từng tài khoản.
+
 ## Bật CD bằng GitHub Actions
 
 Workflow `.github/workflows/ci.yml` chạy test trên mọi push và pull request. Job deploy
