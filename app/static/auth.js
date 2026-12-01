@@ -15,7 +15,36 @@ if (config.auth_enabled && config.firebase_config) {
   const email = document.querySelector("#account-email");
   const password = document.querySelector("#account-password");
   const modeButton = document.querySelector("#account-mode");
+  const resetButton = document.querySelector("#account-reset");
+  const submitButton = document.querySelector("#account-submit");
+  const googleButton = document.querySelector("#account-google");
   let register = false;
+
+  function showAuthError(error) {
+    const messages = {
+      "auth/email-already-in-use": "Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.",
+      "auth/weak-password": "Mật khẩu chưa đủ mạnh. Hãy chọn mật khẩu dài hơn.",
+      "auth/invalid-email": "Địa chỉ email chưa đúng định dạng.",
+      "auth/invalid-credential": "Email hoặc mật khẩu không đúng.",
+      "auth/too-many-requests": "Bạn thử quá nhiều lần. Hãy chờ một chút rồi thử lại.",
+      "auth/popup-closed-by-user": "Cửa sổ đăng nhập Google đã bị đóng.",
+      "auth/popup-blocked": "Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép popup rồi thử lại.",
+    };
+    status.textContent = messages[error.code] || error.message || "Không thể hoàn tất yêu cầu. Hãy thử lại.";
+  }
+
+  function setMode(isRegister) {
+    register = isRegister;
+    document.querySelector("#account-title").textContent = register ? "Tạo tài khoản" : "Đăng nhập";
+    document.querySelector("#account-intro").textContent = register
+      ? "Tạo tài khoản để lưu các cuộc trò chuyện và tài liệu của bạn."
+      : "Đăng nhập để tiếp tục với các cuộc trò chuyện và tài liệu đã lưu.";
+    submitButton.textContent = register ? "Tạo tài khoản" : "Đăng nhập";
+    modeButton.textContent = register ? "Đã có tài khoản? Đăng nhập" : "Tạo tài khoản";
+    resetButton.hidden = register;
+    password.autocomplete = register ? "new-password" : "current-password";
+    status.textContent = "";
+  }
 
   async function establishSession(user) {
     if (!user.emailVerified) {
@@ -40,15 +69,13 @@ if (config.auth_enabled && config.firebase_config) {
   document.querySelector("#account-button").addEventListener("click", () => dialog.showModal());
   document.querySelector("#account-close").addEventListener("click", () => dialog.close());
   modeButton.addEventListener("click", () => {
-    register = !register;
-    document.querySelector("#account-title").textContent = register ? "Tạo tài khoản" : "Đăng nhập";
-    modeButton.textContent = register ? "Đã có tài khoản? Đăng nhập" : "Tạo tài khoản mới";
-    password.autocomplete = register ? "new-password" : "current-password";
-    status.textContent = "";
+    setMode(!register);
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     status.textContent = "Đang xử lý…";
+    submitButton.disabled = true;
+    googleButton.disabled = true;
     try {
       if (register) {
         const result = await createUserWithEmailAndPassword(auth, email.value, password.value);
@@ -60,8 +87,10 @@ if (config.auth_enabled && config.firebase_config) {
         await establishSession(result.user);
       }
     } catch (error) {
-      status.textContent = error.code === "auth/invalid-credential"
-        ? "Email hoặc mật khẩu không đúng." : (error.message || "Không thể đăng nhập.");
+      showAuthError(error);
+    } finally {
+      submitButton.disabled = false;
+      googleButton.disabled = false;
     }
   });
   document.querySelector("#account-reset").addEventListener("click", async () => {
@@ -75,6 +104,8 @@ if (config.auth_enabled && config.firebase_config) {
   });
   document.querySelector("#account-google").addEventListener("click", async () => {
     status.textContent = "Đang mở đăng nhập Google…";
+    googleButton.disabled = true;
+    submitButton.disabled = true;
     try {
       const provider = new GoogleAuthProvider();
       if (matchMedia("(max-width: 720px)").matches) {
@@ -83,7 +114,10 @@ if (config.auth_enabled && config.firebase_config) {
         await establishSession((await signInWithPopup(auth, provider)).user);
       }
     } catch (error) {
-      status.textContent = error.message || "Không thể đăng nhập Google.";
+      showAuthError(error);
+    } finally {
+      googleButton.disabled = false;
+      submitButton.disabled = false;
     }
   });
   document.querySelector("#account-logout").addEventListener("click", async () => {
