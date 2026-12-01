@@ -123,7 +123,10 @@ if (config.auth_enabled && config.firebase_config) {
   document.querySelector("#account-logout").addEventListener("click", async () => {
     const response = await fetch("/api/auth/session", { method: "DELETE" });
     if (response.ok) location.reload();
-    else status.textContent = "Không thể đăng xuất. Hãy thử lại.";
+    else {
+      status.hidden = false;
+      status.textContent = "Không thể đăng xuất. Hãy thử lại.";
+    }
   });
   try {
     const redirect = await getRedirectResult(auth);
