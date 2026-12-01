@@ -135,3 +135,8 @@ class AuthStore:
         with self._connection() as connection:
             self._execute(connection, "DELETE FROM auth_sessions WHERE token_hash = ?",
                           (hashlib.sha256(token.encode()).hexdigest(),))
+
+    def delete_user(self, uid: str) -> None:
+        with self._connection() as connection:
+            self._execute(connection, "DELETE FROM auth_sessions WHERE uid = ?", (uid,))
+            self._execute(connection, "DELETE FROM auth_users WHERE uid = ?", (uid,))

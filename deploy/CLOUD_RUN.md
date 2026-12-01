@@ -3,9 +3,12 @@
 Bản deploy này chạy ứng dụng ở chế độ giới hạn `DEMO_MODE`. Neon lưu cuộc trò chuyện,
 lịch sử tin nhắn, quyền sở hữu phiên khách và hạn mức sử dụng hằng ngày. Ngữ cảnh của
 model được dựng lại từ lịch sử đã lưu mỗi khi có yêu cầu. Bản demo có một sổ tay nhân sự
-giả lập được đóng gói trong image và lập chỉ mục khi instance khởi động; nội dung và Chroma
-được tạo lại trên ổ đĩa tạm. Tải tệp mới lên, ghi nhớ và các hành động bị tắt. Không đưa
-tài liệu riêng tư vào image của container.
+giả lập được đóng gói trong image và lập chỉ mục khi instance khởi động; nội dung, tài liệu
+người dùng tải lên và Chroma nằm trên ổ đĩa tạm của Cloud Run. Khách và tài khoản đều có
+thể chọn model Gemini và tải tối đa 5 tài liệu, mỗi tệp tối đa 10 MB. Tài liệu riêng được
+tách theo trình duyệt khách hoặc tài khoản đăng nhập; tài liệu mẫu chỉ đọc. Ổ đĩa tạm có thể
+bị xóa khi instance khởi động lại hoặc deploy revision mới, vì vậy không tải tài liệu nhạy
+cảm hoặc cần lưu lâu dài. Ghi nhớ, MCP và các hành động vẫn tắt trong demo.
 
 ## Trước khi deploy
 
@@ -72,7 +75,7 @@ gcloud run deploy agentic-assistant-demo --source . \
   --allow-unauthenticated \
   --min-instances=0 --max-instances=1 --concurrency=8 \
   --cpu=1 --memory=2Gi --timeout=300 \
-  --set-env-vars='DEMO_MODE=true,DEMO_COOKIE_SECURE=true,DEMO_DAILY_CHATS_PER_VISITOR=5,DEMO_DAILY_CHATS_TOTAL=50,DEMO_DAILY_CONVERSATIONS_PER_VISITOR=5,DEMO_DAILY_CONVERSATIONS_TOTAL=50,DATABASE_PATH=/tmp/agentic-demo/app.db,UPLOAD_DIR=/tmp/agentic-demo/uploads,RAG_STORE_DIR=/tmp/agentic-demo/chroma,GEMINI_MODEL=gemini-3.1-flash-lite,RAG_RERANK_ENABLED=false' \
+  --set-env-vars='DEMO_MODE=true,DEMO_COOKIE_SECURE=true,DEMO_DAILY_CHATS_PER_VISITOR=5,DEMO_DAILY_CHATS_TOTAL=50,DEMO_DAILY_CONVERSATIONS_PER_VISITOR=5,DEMO_DAILY_CONVERSATIONS_TOTAL=50,DEMO_MAX_DOCUMENTS_PER_OWNER=5,DATABASE_PATH=/tmp/agentic-demo/app.db,UPLOAD_DIR=/tmp/agentic-demo/uploads,RAG_STORE_DIR=/tmp/agentic-demo/chroma,GEMINI_MODEL=gemini-3.1-flash-lite,RAG_RERANK_ENABLED=false' \
   --set-secrets='DATABASE_URL=agentic-demo-database-url:latest,GEMINI_API_KEY=agentic-demo-gemini-key:latest'
 ```
 
@@ -99,8 +102,9 @@ gcloud run services update agentic-assistant-demo \
 
 Nếu chưa có UID chủ, có thể bật ba biến `FIREBASE_*` trước, tạo tài khoản, rồi thêm
 `OWNER_FIREBASE_UID` bằng lệnh update tiếp theo. Bật auth không tự mở các chức năng ghi
-dữ liệu của bản demo: tài liệu người dùng, memory, MCP và action vẫn khóa cho tới khi
-chúng được chuyển sang lưu trữ và phân quyền riêng cho từng tài khoản.
+dữ liệu của bản demo: tài liệu được lưu tạm trên Cloud Run và tách theo chủ sở hữu; memory,
+MCP và action vẫn bị khóa. Hãy dùng object storage bền vững trước khi nhận tài liệu cần
+được giữ qua các lần khởi động lại hoặc deploy.
 
 ## Bật CD bằng GitHub Actions
 

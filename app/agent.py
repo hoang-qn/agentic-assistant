@@ -1153,7 +1153,7 @@ async def stream_conversation_response(
     document_evidence: str | None = None
     mandatory_document_failure: str | None = None
     try:
-        from app.documents import DocumentRepository
+        from app.documents import DocumentRepository, filter_accessible_documents
         from app.knowledge import search_knowledge_base
 
         document_repository = DocumentRepository(settings.database_path, settings.upload_dir)
@@ -1162,7 +1162,9 @@ async def stream_conversation_response(
             for item in available_tools
         )
         all_documents = (
-            await asyncio.to_thread(document_repository.list_documents)
+            filter_accessible_documents(
+                await asyncio.to_thread(document_repository.list_documents)
+            )
             if document_tool_selected else []
         )
         requested_document_numbers = (

@@ -11,6 +11,7 @@ import uuid
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar, Token
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -32,6 +33,33 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _STORAGE_NAME = re.compile(r"^[0-9a-f]{32}\.(?:pdf|docx|txt|md)$")
+_DOCUMENT_ACCESS_SCOPE: ContextVar[frozenset[str] | None] = ContextVar(
+    "document_access_scope", default=None
+)
+
+
+def set_document_access_scope(document_ids: set[str] | frozenset[str]) -> Token:
+    """Limit document tools in the current request to explicitly accessible IDs."""
+
+    return _DOCUMENT_ACCESS_SCOPE.set(frozenset(document_ids))
+
+
+def reset_document_access_scope(token: Token) -> None:
+    _DOCUMENT_ACCESS_SCOPE.reset(token)
+
+
+def filter_accessible_documents(documents: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Apply the request's document scope; None means unrestricted non-demo mode."""
+
+    allowed_ids = _DOCUMENT_ACCESS_SCOPE.get()
+    if allowed_ids is None:
+        return documents
+    return [document for document in documents if document.get("id") in allowed_ids]
+
+
+def document_is_accessible(document_id: str) -> bool:
+    allowed_ids = _DOCUMENT_ACCESS_SCOPE.get()
+    return allowed_ids is None or document_id in allowed_ids
 
 
 class DocumentProcessingError(ValueError):
@@ -328,6 +356,7 @@ class DocumentRepository:
                     page_count INTEGER,
                     pages_json TEXT NOT NULL,
                     truncated INTEGER NOT NULL DEFAULT 0 CHECK (truncated IN (0, 1)),
+                    owner_id TEXT,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
@@ -344,12 +373,18 @@ class DocumentRepository:
                 connection.execute("ALTER TABLE documents ADD COLUMN rag_error TEXT")
             if "rag_indexed_at" not in columns:
                 connection.execute("ALTER TABLE documents ADD COLUMN rag_indexed_at TEXT")
+            if "owner_id" not in columns:
+                connection.execute("ALTER TABLE documents ADD COLUMN owner_id TEXT")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_documents_created ON documents(created_at DESC)"
             )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_documents_rag_status "
                 "ON documents(rag_status, created_at DESC)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_documents_owner "
+                "ON documents(owner_id, created_at DESC)"
             )
 
     @staticmethod
@@ -377,7 +412,9 @@ class DocumentRepository:
             document["pages"] = pages if isinstance(pages, list) else []
         return document
 
-    def save_document(self, extracted: dict[str, Any], data: bytes) -> dict[str, Any]:
+    def save_document(
+        self, extracted: dict[str, Any], data: bytes, *, owner_id: str | None = None
+    ) -> dict[str, Any]:
         self.initialize()
         self.upload_dir.mkdir(parents=True, exist_ok=True)
         document_id = uuid.uuid4().hex
@@ -393,8 +430,8 @@ class DocumentRepository:
                 connection.execute(
                     """INSERT INTO documents
                     (id, filename, storage_name, extension, media_type, size_bytes, status,
-                     page_count, pages_json, truncated, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)""",
+                     page_count, pages_json, truncated, owner_id, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?)""",
                     (
                         document_id,
                         extracted["filename"],
@@ -405,6 +442,7 @@ class DocumentRepository:
                         extracted["page_count"],
                         json.dumps(extracted["pages"], ensure_ascii=False, separators=(",", ":")),
                         int(extracted["truncated"]),
+                        owner_id,
                         timestamp,
                         timestamp,
                     ),
@@ -480,6 +518,51 @@ class DocumentRepository:
                 "SELECT * FROM documents ORDER BY created_at DESC, id DESC"
             ).fetchall()
         return [self._public_row(row, include_pages=False) for row in rows]
+
+    def list_documents_for_owner(self, owner_id: str) -> list[dict[str, Any]]:
+        """List shared demo samples and documents owned by this visitor/account."""
+
+        self.initialize()
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM documents WHERE owner_id IS NULL OR owner_id = ? "
+                "ORDER BY created_at DESC, id DESC",
+                (owner_id,),
+            ).fetchall()
+        documents = []
+        for row in rows:
+            document = self._public_row(row, include_pages=False)
+            document["can_delete"] = row["owner_id"] == owner_id
+            documents.append(document)
+        return documents
+
+    def list_document_ids_for_owner(self, owner_id: str) -> set[str]:
+        self.initialize()
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT id FROM documents WHERE owner_id IS NULL OR owner_id = ?",
+                (owner_id,),
+            ).fetchall()
+        return {row["id"] for row in rows}
+
+    def get_document_for_owner(
+        self, document_id: str, owner_id: str, *, include_pages: bool = True
+    ) -> dict[str, Any] | None:
+        self.initialize()
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM documents WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)",
+                (document_id, owner_id),
+            ).fetchone()
+        return self._public_row(row, include_pages=include_pages) if row else None
+
+    def get_document_owner(self, document_id: str) -> str | None:
+        self.initialize()
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT owner_id FROM documents WHERE id = ?", (document_id,)
+            ).fetchone()
+        return row["owner_id"] if row else None
 
     def get_document(
         self, document_id: str, *, include_pages: bool = True
@@ -604,7 +687,21 @@ async def read_uploaded_document(
     settings = get_settings()
     repository = DocumentRepository(settings.database_path, settings.upload_dir)
     try:
-        document = await asyncio.to_thread(repository.get_document, document_id, include_pages=True)
+        if not document_is_accessible(document_id):
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": {
+                        "code": "document_not_found",
+                        "message": "The document could not be found.",
+                    },
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        document = await asyncio.to_thread(
+            repository.get_document, document_id, include_pages=True
+        )
         result = build_document_read_result(document, max_chars=max_chars)
     except Exception:
         result = {
@@ -622,7 +719,9 @@ async def list_uploaded_documents() -> str:
 
     settings = get_settings()
     repository = DocumentRepository(settings.database_path, settings.upload_dir)
-    documents = await asyncio.to_thread(repository.list_documents)
+    documents = filter_accessible_documents(
+        await asyncio.to_thread(repository.list_documents)
+    )
     result = {
         "ok": True,
         "count": len(documents),

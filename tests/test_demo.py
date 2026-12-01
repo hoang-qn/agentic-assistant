@@ -64,6 +64,9 @@ def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> N
             self.indexed.append(document["filename"])
             return [object()]
 
+        def delete_document(self, _document_id):
+            return None
+
     rag_index = FakeRagIndex()
     app = create_app(settings, rag_index=rag_index)
     with TestClient(app) as first, TestClient(app) as second:
@@ -102,10 +105,17 @@ def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> N
             item["id"] for item in first.get("/api/files").json()
         }
         assert second.get(f"/api/files/{stored['id']}").json()["extracted_text"] == "Public sample"
+        assert first.delete(f"/api/files/{stored['id']}").status_code == 403
         assert first.post(
             "/api/actions/fake/approve", headers={"X-Agentic-Approval": "yes"}
         ).status_code == 403
-        assert first.post("/api/files", files={"file": ("a.txt", b"content")}).status_code == 403
+        upload = first.post("/api/files", files={"file": ("a.txt", b"Private content")})
+        assert upload.status_code == 201
+        uploaded_id = upload.json()["id"]
+        assert uploaded_id in {item["id"] for item in first.get("/api/files").json()}
+        assert uploaded_id not in {item["id"] for item in second.get("/api/files").json()}
+        assert second.get(f"/api/files/{uploaded_id}").status_code == 404
+        assert first.delete(f"/api/files/{uploaded_id}").status_code == 204
         assert first.post(
             "/api/memories", json={"key": "test", "content": "test", "category": "other"}
         ).status_code == 403
@@ -117,4 +127,4 @@ def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> N
             assert third.post(
                 "/api/chat/stream", json={"message": "Hello", "provider": "gemini"}
             ).status_code == 429
-    assert rag_index.indexed == ["sample_employee_handbook.md"]
+    assert rag_index.indexed == ["sample_employee_handbook.md", "a.txt"]

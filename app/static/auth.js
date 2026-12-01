@@ -4,7 +4,7 @@ if (config.auth_enabled && config.firebase_config) {
   const {
     getAuth, setPersistence, browserSessionPersistence, signInWithEmailAndPassword, reload,
     createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail,
-    GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
+    GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, deleteUser,
   } = await import("https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js");
 
   const auth = getAuth(initializeApp(config.firebase_config));
@@ -23,7 +23,14 @@ if (config.auth_enabled && config.firebase_config) {
   const verificationStatus = document.querySelector("#account-verification-status");
   const emailLabel = email.closest("label");
   const passwordLabel = password.closest("label");
+  const deletePanel = document.querySelector("#account-delete-panel");
+  const deleteWord = document.querySelector("#account-delete-word");
+  const deletePassword = document.querySelector("#account-delete-password");
+  const deleteConfirm = document.querySelector("#account-delete-confirm");
+  const deleteStatus = document.querySelector("#account-delete-status");
   let register = false;
+  let reauthenticatedDeleteUser = null;
+  let firebaseAccountDeleted = false;
   let verificationPoll = null;
   let verificationCheckInFlight = false;
 
@@ -227,6 +234,97 @@ if (config.auth_enabled && config.firebase_config) {
     else {
       status.hidden = false;
       status.textContent = "Không thể đăng xuất. Hãy thử lại.";
+    }
+  });
+  document.querySelector("#account-delete-open").addEventListener("click", () => {
+    deletePanel.hidden = false;
+    deleteWord.value = "";
+    deletePassword.value = "";
+    deleteStatus.textContent = "";
+    reauthenticatedDeleteUser = null;
+    deleteConfirm.disabled = true;
+    deleteWord.focus();
+  });
+  deleteWord.addEventListener("input", () => {
+    deleteConfirm.disabled = deleteWord.value !== "delete"
+      || (!deletePassword.value && !reauthenticatedDeleteUser);
+  });
+  deletePassword.addEventListener("input", () => {
+    reauthenticatedDeleteUser = null;
+    deleteConfirm.disabled = deleteWord.value !== "delete"
+      || (!deletePassword.value && !reauthenticatedDeleteUser);
+  });
+  document.querySelector("#account-delete-google").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    deleteStatus.textContent = "Đang xác minh bằng Google…";
+    try {
+      const profile = await fetch("/api/auth/me").then((response) => response.json());
+      if (!profile.uid) throw new Error("Không xác định được tài khoản đang đăng nhập.");
+      const result = await signInWithPopup(auth, new GoogleAuthProvider());
+      if (result.user.uid !== profile.uid) {
+        await signOut(auth);
+        throw new Error("Tài khoản Google không khớp với tài khoản đang đăng nhập.");
+      }
+      reauthenticatedDeleteUser = result.user;
+      deletePassword.value = "";
+      deleteStatus.textContent = "Đã xác minh danh tính. Nhập delete để bật nút xóa.";
+      deleteConfirm.disabled = deleteWord.value !== "delete";
+    } catch (error) {
+      deleteStatus.textContent = error.code === "auth/popup-closed-by-user"
+        ? "Cửa sổ xác minh đã đóng. Bạn có thể thử lại."
+        : error.message || "Không xác minh được bằng Google.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.querySelector("#account-delete-cancel").addEventListener("click", () => {
+    deletePanel.hidden = true;
+    deleteStatus.textContent = "";
+    reauthenticatedDeleteUser = null;
+  });
+  deleteConfirm.addEventListener("click", async () => {
+    if (deleteWord.value !== "delete") return;
+    deleteConfirm.disabled = true;
+    deleteStatus.textContent = "Đang xóa tài khoản và dữ liệu…";
+    try {
+      if (firebaseAccountDeleted) {
+        const cleanupResponse = await fetch("/api/auth/account", { method: "DELETE" });
+        if (!cleanupResponse.ok && cleanupResponse.status !== 401) {
+          throw new Error("Chưa dọn được phiên và dữ liệu demo. Hãy thử lại.");
+        }
+        location.reload();
+        return;
+      }
+      const profile = await fetch("/api/auth/me").then((response) => response.json());
+      if (!profile.uid || !profile.email) throw new Error("Phiên đăng nhập không hợp lệ.");
+      let user = reauthenticatedDeleteUser;
+      if (deletePassword.value) {
+        user = (await signInWithEmailAndPassword(auth, profile.email, deletePassword.value)).user;
+      }
+      if (!user || user.uid !== profile.uid) {
+        throw new Error("Hãy xác minh lại bằng mật khẩu hoặc đúng tài khoản Google trước khi xóa.");
+      }
+      await deleteUser(user);
+      firebaseAccountDeleted = true;
+      const response = await fetch("/api/auth/account", { method: "DELETE" });
+      if (!response.ok) {
+        let detail = "";
+        try { detail = (await response.json()).detail || ""; } catch (_) {}
+        throw new Error(detail || "Tài khoản đã bị xóa nhưng chưa dọn được phiên và dữ liệu demo. Hãy tải lại trang rồi thử lại.");
+      }
+      await signOut(auth).catch(() => {});
+      location.reload();
+    } catch (error) {
+      deleteStatus.textContent = firebaseAccountDeleted
+        ? (error.message || "Tài khoản đã bị xóa. Chưa dọn được phiên và dữ liệu demo; vui lòng tải lại trang hoặc liên hệ quản trị viên.")
+        : error.code === "auth/requires-recent-login"
+          ? "Phiên xác minh đã hết hạn. Hãy xác minh lại rồi thử xóa."
+          : error.code === "auth/wrong-password" || error.code === "auth/invalid-credential"
+            ? "Mật khẩu không đúng. Hãy thử lại."
+            : error.message || "Không xóa được tài khoản. Hãy thử lại.";
+      deleteConfirm.disabled = deleteWord.value !== "delete"
+        || (!deletePassword.value && !reauthenticatedDeleteUser);
     }
   });
   try {

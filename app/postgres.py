@@ -194,6 +194,11 @@ class PostgresDemoStore:
                 (conversation_id,),
             )
 
+    def remove_owner(self, owner: str) -> None:
+        with self._connection() as connection:
+            for table in ("demo_conversation_owners", "demo_usage", "demo_creations"):
+                connection.execute(f"DELETE FROM {table} WHERE visitor_hash = %s", (owner,))
+
     def _consume(self, table: str, owner: str, per_visitor: int, global_limit: int) -> bool:
         day = datetime.now(UTC).date()
         with self._connection() as connection:

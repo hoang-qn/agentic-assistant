@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     demo_daily_chats_total: int = Field(default=200, ge=1, le=100000)
     demo_daily_conversations_per_visitor: int = Field(default=10, ge=1, le=1000)
     demo_daily_conversations_total: int = Field(default=200, ge=1, le=100000)
+    demo_max_documents_per_owner: int = Field(default=5, ge=1, le=50)
     auth_daily_chats_per_user: int = Field(default=30, ge=1, le=1000)
     auth_daily_conversations_per_user: int = Field(default=30, ge=1, le=1000)
     openai_api_key: SecretStr | None = None

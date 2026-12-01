@@ -142,6 +142,16 @@
       .account-verification-status { min-height: 1.5em; color: var(--ink-soft); }
       .account-dialog #account-close { margin-top: 4px; }
       .account-profile { margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-muted); font-size: 14px !important; overflow-wrap: anywhere; }
+      .account-delete-trigger { color: #a4332b !important; border-color: #edc9c5 !important; }
+      .account-delete-panel { display: grid; gap: 9px; padding: 14px; border: 1px solid #edc9c5; border-radius: 11px; background: #fff8f7; }
+      .account-delete-panel[hidden] { display: none; }
+      .account-delete-panel h3 { margin: 0; color: #a4332b; font-size: 16px; }
+      .account-delete-panel label { color: #475467; }
+      .account-delete-panel .account-delete-warning { margin: 0; color: #7f3b36; }
+      .account-delete-actions { display: grid; gap: 7px; }
+      .account-delete-actions #account-delete-confirm { color: white; border-color: #b42318; background: #b42318; }
+      .account-delete-actions #account-delete-confirm:disabled { opacity: .45; }
+      .account-delete-status { min-height: 1.5em; color: #a4332b !important; }
       .action-panel { display: flex; min-height: 0; max-height: 30vh; flex-direction: column; gap: 8px; }
       .action-panel[hidden] { display: none; }
       .action-card { padding: 8px; border: 1px solid #e5d7c8; border-radius: 9px; background: #fffdfb; }
@@ -1055,6 +1065,23 @@
           </div>
         </section>
         <button id="account-logout" type="button" hidden>Đăng xuất</button>
+        <button id="account-delete-open" class="account-delete-trigger" type="button" hidden>Xóa tài khoản</button>
+        <section id="account-delete-panel" class="account-delete-panel" aria-labelledby="account-delete-title" hidden>
+          <h3 id="account-delete-title">Xóa tài khoản</h3>
+          <p class="account-delete-warning">Thao tác này không thể hoàn tác. Tài khoản Firebase, các cuộc trò chuyện và tài liệu riêng gắn với tài khoản sẽ bị xóa.</p>
+          <label id="account-delete-password-label">Nếu đăng ký bằng email, nhập mật khẩu để xác nhận danh tính
+            <input id="account-delete-password" type="password" autocomplete="current-password" placeholder="Mật khẩu hiện tại">
+          </label>
+          <button id="account-delete-google" type="button">Xác minh bằng Google</button>
+          <label>Nhập chính xác từ <strong>delete</strong>
+            <input id="account-delete-word" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="delete">
+          </label>
+          <p id="account-delete-status" class="account-delete-status" role="status" aria-live="polite"></p>
+          <div class="account-delete-actions">
+            <button id="account-delete-confirm" type="button" disabled>Xóa tài khoản vĩnh viễn</button>
+            <button id="account-delete-cancel" type="button">Hủy</button>
+          </div>
+        </section>
         <p id="account-status" role="status" aria-live="polite"></p>
         <button id="account-close" type="button">Tiếp tục dùng thử</button>
       </form>
@@ -1172,6 +1199,8 @@
       let currentConversationId = null;
       let currentConversationIsTemporary = false;
       let demoMode = false;
+      let demoUsageLimits = {};
+      let currentRole = "guest";
       const temporaryConversationStorageKey = "agentic-assistant.temporary-conversation-ids";
       const geminiModelStorageKey = "agentic-assistant.gemini-model";
 
@@ -1244,7 +1273,7 @@
         stopIcon.style.display = busy ? "block" : "none";
         sendButton.disabled = !busy && !input.value.trim();
         providerSelect.disabled = busy || demoMode;
-        geminiModelSelect.disabled = busy || demoMode;
+        geminiModelSelect.disabled = busy;
         newChatButton.disabled = busy;
         temporaryChatButton.disabled = busy;
         conversationList.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
@@ -1284,22 +1313,37 @@
       function configureDemoMode(publicConfig) {
         demoMode = Boolean(publicConfig.demo_mode);
         if (!demoMode) return;
+        demoUsageLimits = publicConfig;
         providerSelect.value = "gemini";
-        geminiModelSelect.value = publicConfig.gemini_default_model;
         providerSelect.disabled = true;
-        geminiModelSelect.disabled = true;
-        documentAttachButton.style.display = "none";
-        documentFileInput.disabled = true;
+        geminiModelSelect.disabled = false;
         document.querySelector(".memory-panel").style.display = "none";
         document.querySelector(".brand-note").textContent = "Bản demo công khai";
-        documentStatus.textContent = "Bản demo: mỗi khách có lịch sử riêng; giới hạn lượt chat mỗi ngày.";
+        updateDemoNotice(currentRole);
         updateProviderHint();
-        providerHint.textContent = "Bản demo đang dùng Gemini.";
+        providerHint.textContent = "Bản demo dùng Gemini · bạn có thể chọn model tại đây.";
+      }
+
+      function updateDemoNotice(role) {
+        if (!demoMode) return;
+        const isGuest = role === "guest";
+        const chatLimit = isGuest
+          ? demoUsageLimits.demo_daily_chats_per_visitor
+          : demoUsageLimits.auth_daily_chats_per_user;
+        const conversationLimit = isGuest
+          ? demoUsageLimits.demo_daily_conversations_per_visitor
+          : demoUsageLimits.auth_daily_conversations_per_user;
+        const audience = role === "owner" ? "Chủ dự án" : isGuest ? "Khách dùng thử" : "Tài khoản";
+        const history = isGuest ? "lịch sử riêng theo trình duyệt" : "lịch sử riêng theo tài khoản";
+        const documentLimit = demoUsageLimits.demo_max_documents_per_owner || 5;
+        documentStatus.textContent = `${audience}: ${history} · tối đa ${chatLimit || "—"} lượt chat, ${conversationLimit || "—"} cuộc trò chuyện và ${documentLimit} tài liệu. Tài liệu riêng theo tài khoản/trình duyệt; ghi nhớ đang tắt.`;
       }
 
       window.agenticRefreshAccount = async () => {
         const response = await fetch("/api/auth/me");
         const profile = await response.json();
+        currentRole = profile.role || "guest";
+        updateDemoNotice(currentRole);
         const button = document.querySelector("#account-button");
         button.hidden = false;
         button.textContent = profile.role === "guest" ? "Đăng nhập" : `${profile.email || "Tài khoản"} · ${profile.role === "owner" ? "Chủ" : "Người dùng"}`;
@@ -1325,6 +1369,8 @@
         document.querySelector("#account-status").hidden = signedIn;
         if (signedIn) document.querySelector("#account-status").textContent = "";
         document.querySelector("#account-logout").hidden = !signedIn;
+        document.querySelector("#account-delete-open").hidden = !signedIn;
+        if (!signedIn) document.querySelector("#account-delete-panel").hidden = true;
         document.querySelector("#account-close").textContent = signedIn ? "Đóng" : "Tiếp tục dùng thử";
         return profile;
       };
@@ -1666,7 +1712,7 @@
           open.type = "button";
           open.textContent = "Xem";
           open.addEventListener("click", () => { void openDocument(stored.id); });
-          if (!demoMode && stored.rag_status === "error") {
+          if ((!demoMode || stored.can_delete) && stored.rag_status === "error") {
             const retry = document.createElement("button");
             retry.className = "document-action";
             retry.type = "button";
@@ -1681,7 +1727,7 @@
           remove.setAttribute("aria-label", `Xóa tài liệu ${stored.filename}`);
           remove.addEventListener("click", () => { void deleteDocument(stored); });
           actions.append(open);
-          if (!demoMode) actions.append(remove);
+          if (!demoMode || stored.can_delete) actions.append(remove);
           card.append(name, meta, actions);
           documentList.append(card);
         });
@@ -2321,7 +2367,7 @@
         event.preventDefault();
         composer.classList.remove("drag-over");
         const files = Array.from(event.dataTransfer?.files || []);
-        if (!demoMode) void uploadDocuments(files);
+        void uploadDocuments(files);
       });
       document.querySelector("#document-dialog-close").addEventListener("click", () => {
         documentDialog.close();

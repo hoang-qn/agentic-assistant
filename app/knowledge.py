@@ -10,7 +10,7 @@ from typing import Any
 from langchain_core.tools import tool
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.documents import DocumentRepository
+from app.documents import DocumentRepository, filter_accessible_documents
 from app.rag import RagError, RetrievedChunk, get_rag_index, select_relevant_chunks
 
 
@@ -85,6 +85,7 @@ async def search_knowledge_base(
     repository = DocumentRepository(settings.database_path, settings.upload_dir)
     try:
         available = await asyncio.to_thread(repository.list_documents_by_rag_status, ("indexed",))
+        available = filter_accessible_documents(available)
         allowed_ids = {document["id"] for document in available if document["status"] == "ready"}
         if document_ids is not None:
             allowed_ids.intersection_update(document_ids)
@@ -92,6 +93,7 @@ async def search_knowledge_base(
             pending = await asyncio.to_thread(
                 repository.list_documents_by_rag_status, ("pending", "indexing")
             )
+            pending = filter_accessible_documents(pending)
             message = (
                 "Uploaded documents are still being indexed. Retry the search in a moment."
                 if pending

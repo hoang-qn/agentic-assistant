@@ -110,6 +110,14 @@ class DemoStore:
                 (conversation_id,),
             )
 
+    def remove_owner(self, owner: str) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "DELETE FROM demo_conversation_owners WHERE visitor_hash = ?", (owner,)
+            )
+            connection.execute("DELETE FROM demo_usage WHERE visitor_hash = ?", (owner,))
+            connection.execute("DELETE FROM demo_creations WHERE visitor_hash = ?", (owner,))
+
     def consume_creation(self, owner: str, per_visitor: int, global_limit: int) -> bool:
         day = datetime.now(UTC).date().isoformat()
         with self._connect() as connection:

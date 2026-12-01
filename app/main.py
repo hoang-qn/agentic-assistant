@@ -38,7 +38,9 @@ from app.documents import (
     DocumentProcessingError,
     DocumentRepository,
     extract_document,
+    reset_document_access_scope,
     sanitize_filename,
+    set_document_access_scope,
 )
 from app.mcp_integration import discover_tools, load_mcp_servers
 from app.memory import MemoryPayload, MemoryRepository, SensitiveMemoryError
@@ -403,7 +405,6 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 path.startswith("/api/actions")
                 or path.startswith("/api/mcp/")
                 or (path.startswith("/api/memories") and request.method != "GET")
-                or (path.startswith("/api/files") and request.method != "GET")
             ):
                 return JSONResponse(
                     {"detail": "Chức năng này không có trong bản demo."}, status_code=403
@@ -434,6 +435,13 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     async def public_config() -> dict[str, Any]:
         return {
             "demo_mode": app_settings.demo_mode,
+            "demo_daily_chats_per_visitor": app_settings.demo_daily_chats_per_visitor,
+            "demo_daily_conversations_per_visitor": (
+                app_settings.demo_daily_conversations_per_visitor
+            ),
+            "demo_max_documents_per_owner": app_settings.demo_max_documents_per_owner,
+            "auth_daily_chats_per_user": app_settings.auth_daily_chats_per_user,
+            "auth_daily_conversations_per_user": app_settings.auth_daily_conversations_per_user,
             "max_input_chars": app_settings.max_input_chars,
             "max_upload_bytes": app_settings.max_upload_bytes,
             "gemini_default_model": app_settings.gemini_model,
@@ -453,7 +461,7 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         if not user:
             return {"role": "guest", "email": None}
         return {"role": "owner" if user["uid"] == app_settings.owner_firebase_uid else "user",
-                "email": user["email"]}
+                "uid": user["uid"], "email": user["email"]}
 
     @application.post("/api/auth/session", tags=["auth"])
     async def create_auth_session(payload: SessionLoginRequest, request: Request) -> Response:
@@ -493,6 +501,49 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     async def delete_auth_session(request: Request) -> Response:
         if auth_store:
             await asyncio.to_thread(auth_store.revoke, request.cookies.get("agentic_session", ""))
+        response = Response(status_code=204)
+        response.delete_cookie("agentic_session")
+        response.delete_cookie("agentic_csrf")
+        return response
+
+    @application.delete("/api/auth/account", tags=["auth"], status_code=204)
+    async def delete_auth_account(request: Request) -> Response:
+        user = getattr(request.state, "auth_user", None)
+        if not auth_store or not user:
+            raise HTTPException(status_code=401, detail="Bạn cần đăng nhập để xóa tài khoản.")
+
+        if demo_store:
+            owner = f"user:{user['uid']}"
+            owned_documents = await asyncio.to_thread(
+                document_store.list_documents_for_owner, owner
+            )
+            for document in owned_documents:
+                if not document["can_delete"]:
+                    continue
+                try:
+                    await asyncio.to_thread(document_index.delete_document, document["id"])
+                except Exception:
+                    logger.exception(
+                        "Could not remove RAG chunks for deleted account document %s",
+                        document["id"],
+                    )
+                await asyncio.to_thread(document_store.delete_document, document["id"])
+            conversation_ids = await asyncio.to_thread(demo_store.ids_for, owner)
+            for conversation_id in conversation_ids:
+                conversation = await conversation_store.get_conversation(conversation_id)
+                if conversation is None:
+                    continue
+                await agent.delete_conversation_checkpoint(
+                    str(conversation_store.database_path), conversation["thread_id"]
+                )
+                await browser_sessions.close(conversation["thread_id"])
+                await asyncio.to_thread(
+                    action_store.reject_browser_thread, conversation["thread_id"]
+                )
+                await conversation_store.delete_conversation(conversation_id)
+            await asyncio.to_thread(demo_store.remove_owner, owner)
+
+        await asyncio.to_thread(auth_store.delete_user, user["uid"])
         response = Response(status_code=204)
         response.delete_cookie("agentic_session")
         response.delete_cookie("agentic_csrf")
@@ -588,10 +639,26 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
 
     @application.post("/api/files", tags=["documents"], status_code=201)
     async def upload_document(
+        request: Request,
         background_tasks: BackgroundTasks,
         file: UploadFile = File(...),  # noqa: B008
     ) -> dict[str, Any]:
-        deny_public_demo()
+        owner_id = demo_owner(request) if demo_store else None
+        if demo_store:
+            owned_documents = await asyncio.to_thread(
+                document_store.list_documents_for_owner, owner_id
+            )
+            owned_count = sum(1 for item in owned_documents if item["can_delete"])
+            if owned_count >= app_settings.demo_max_documents_per_owner:
+                raise HTTPException(
+                    status_code=429,
+                    detail=(
+                        "Đã đạt giới hạn "
+                        f"{app_settings.demo_max_documents_per_owner} tài liệu cho "
+                        "tài khoản/trình duyệt này. "
+                        "Hãy xóa tài liệu cũ rồi thử lại."
+                    ),
+                )
         try:
             filename = sanitize_filename(file.filename)
             contents = bytearray()
@@ -612,7 +679,7 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 file.content_type,
             )
             stored = await asyncio.to_thread(
-                document_store.save_document, extracted, bytes(contents)
+                document_store.save_document, extracted, bytes(contents), owner_id=owner_id
             )
             background_tasks.add_task(
                 index_document_in_background, document_store, document_index, stored["id"]
@@ -624,14 +691,26 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             await file.close()
 
     @application.get("/api/files", tags=["documents"])
-    async def list_documents() -> list[dict[str, Any]]:
+    async def list_documents(request: Request) -> list[dict[str, Any]]:
+        if demo_store:
+            return await asyncio.to_thread(
+                document_store.list_documents_for_owner, demo_owner(request)
+            )
         return await asyncio.to_thread(document_store.list_documents)
 
     @application.get("/api/files/{document_id}", tags=["documents"])
-    async def get_document(document_id: str) -> dict[str, Any]:
-        document = await asyncio.to_thread(
-            document_store.get_document, document_id, include_pages=True
-        )
+    async def get_document(document_id: str, request: Request) -> dict[str, Any]:
+        if demo_store:
+            document = await asyncio.to_thread(
+                document_store.get_document_for_owner,
+                document_id,
+                demo_owner(request),
+                include_pages=True,
+            )
+        else:
+            document = await asyncio.to_thread(
+                document_store.get_document, document_id, include_pages=True
+            )
         if document is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
         content_parts = []
@@ -653,9 +732,19 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     async def reindex_document(
         document_id: str,
         background_tasks: BackgroundTasks,
+        request: Request,
     ) -> dict[str, str]:
-        deny_public_demo()
-        document = await asyncio.to_thread(document_store.get_document, document_id)
+        if demo_store:
+            document = await asyncio.to_thread(
+                document_store.get_document_for_owner, document_id, demo_owner(request)
+            )
+            owner = await asyncio.to_thread(document_store.get_document_owner, document_id)
+            if document is None:
+                raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
+            if owner != demo_owner(request):
+                raise HTTPException(status_code=403, detail="Tài liệu mẫu chỉ có thể xem.")
+        else:
+            document = await asyncio.to_thread(document_store.get_document, document_id)
         if document is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
         await asyncio.to_thread(document_store.set_rag_status, document_id, "pending")
@@ -665,9 +754,18 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         return {"id": document_id, "rag_status": "pending"}
 
     @application.delete("/api/files/{document_id}", tags=["documents"], status_code=204)
-    async def delete_document(document_id: str) -> Response:
-        deny_public_demo()
-        document = await asyncio.to_thread(document_store.get_document, document_id)
+    async def delete_document(document_id: str, request: Request) -> Response:
+        if demo_store:
+            document = await asyncio.to_thread(
+                document_store.get_document_for_owner, document_id, demo_owner(request)
+            )
+            owner = await asyncio.to_thread(document_store.get_document_owner, document_id)
+            if document is None:
+                raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
+            if owner != demo_owner(request):
+                raise HTTPException(status_code=403, detail="Tài liệu mẫu chỉ có thể xem.")
+        else:
+            document = await asyncio.to_thread(document_store.get_document, document_id)
         if document is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
         try:
@@ -866,20 +964,30 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                     summarized_through_message_id=summary_through,
                     model_name=selected_model,
                 )
-                async for token in stream:
-                    if isinstance(token, agent.AgentStreamEvent):
-                        if token.event == "token":
-                            answer += str(token.data.get("text", ""))
-                        elif token.event == "sources":
-                            sources = [
-                                source
-                                for source in token.data.get("sources", [])
-                                if isinstance(source, dict)
-                            ]
-                        yield encode_sse(token.event, token.data)
-                    else:
-                        answer += token
-                        yield encode_sse("token", {"text": token})
+                document_scope = None
+                if demo_store:
+                    allowed_document_ids = await asyncio.to_thread(
+                        document_store.list_document_ids_for_owner, demo_owner(request)
+                    )
+                    document_scope = set_document_access_scope(allowed_document_ids)
+                try:
+                    async for token in stream:
+                        if isinstance(token, agent.AgentStreamEvent):
+                            if token.event == "token":
+                                answer += str(token.data.get("text", ""))
+                            elif token.event == "sources":
+                                sources = [
+                                    source
+                                    for source in token.data.get("sources", [])
+                                    if isinstance(source, dict)
+                                ]
+                            yield encode_sse(token.event, token.data)
+                        else:
+                            answer += token
+                            yield encode_sse("token", {"text": token})
+                finally:
+                    if document_scope is not None:
+                        reset_document_access_scope(document_scope)
                 await conversation_store.finish_message(
                     assistant_message_id,
                     conversation["id"],
