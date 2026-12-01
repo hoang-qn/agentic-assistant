@@ -228,7 +228,8 @@ def _paddle_ocr_pipeline():
             except ImportError as error:
                 raise DocumentProcessingError(
                     "paddle_ocr_unavailable",
-                    "PaddleOCR chưa được cài trên máy chủ. Hãy dùng OCR_ENGINE=tesseract hoặc cài extra paddle-ocr.",
+                    "PaddleOCR chưa được cài trên máy chủ. Hãy dùng OCR_ENGINE=tesseract "
+                    "hoặc cài extra paddle-ocr.",
                 ) from error
             try:
                 _PADDLE_OCR = PaddleOCR(
@@ -244,7 +245,8 @@ def _paddle_ocr_pipeline():
             except Exception as error:
                 raise DocumentProcessingError(
                     "paddle_ocr_unavailable",
-                    "Không khởi tạo được PaddleOCR. Hãy kiểm tra gói PaddlePaddle và kết nối tải model.",
+                    "Không khởi tạo được PaddleOCR. Hãy kiểm tra gói PaddlePaddle "
+                    "và kết nối tải model.",
                 ) from error
     return _PADDLE_OCR
 
