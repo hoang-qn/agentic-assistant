@@ -357,6 +357,8 @@
         color: var(--ink-soft);
         font-size: 13px;
       }
+      .connection-state.is-error { color: #b9382c; }
+      .connection-state.is-error .connection-dot { background: #c6463a; box-shadow: 0 0 0 3px rgb(198 70 58 / 12%); }
 
       .connection-dot {
         width: 7px;
@@ -943,7 +945,7 @@
         <div class="topbar-actions">
           <button id="account-button" class="account-button" type="button" hidden>Đăng nhập</button>
           <span id="temporary-indicator" class="temporary-indicator" role="status" aria-live="polite" hidden>Cuộc trò chuyện tạm thời · sẽ xóa khi tải lại trang</span>
-          <span class="connection-state"><span class="connection-dot"></span> Sẵn sàng trò chuyện</span>
+          <span id="connection-state" class="connection-state" role="status" aria-live="polite"><span class="connection-dot"></span><span id="connection-label">Đang kết nối…</span></span>
         </div>
       </header>
 
@@ -1201,6 +1203,7 @@
       let documentStatusPollCount = 0;
       let currentConversationId = null;
       let currentConversationIsTemporary = false;
+      let appReady = false;
       let demoMode = false;
       let demoUsageLimits = {};
       let currentRole = "guest";
@@ -1274,7 +1277,7 @@
         sendButton.title = busy ? "Dừng tạo câu trả lời" : "Gửi tin nhắn";
         sendIcon.style.display = busy ? "none" : "block";
         stopIcon.style.display = busy ? "block" : "none";
-        sendButton.disabled = !busy && !input.value.trim();
+        updateSendButton();
         providerSelect.disabled = busy || demoMode;
         geminiModelSelect.disabled = busy;
         newChatButton.disabled = busy;
@@ -1282,6 +1285,10 @@
         conversationList.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
         if (busy) statusMessage.textContent = "Đang tạo câu trả lời";
         else if (statusMessage.textContent === "Đang tạo câu trả lời") statusMessage.textContent = "";
+      }
+
+      function updateSendButton() {
+        sendButton.disabled = !isSending && (!appReady || !input.value.trim());
       }
 
       function updateProviderHint() {
@@ -2143,10 +2150,18 @@
           input.maxLength = publicConfig.max_input_chars;
           configureGeminiModels(publicConfig);
           configureDemoMode(publicConfig);
+          appReady = true;
+          updateSendButton();
+          document.querySelector("#connection-state").classList.remove("is-error");
+          document.querySelector("#connection-label").textContent = "Sẵn sàng trò chuyện";
           const conversations = await refreshConversationList();
           if (conversations.length) await openConversation(conversations[0].id);
         } catch (error) {
           statusMessage.textContent = error.message || "Không tải được lịch sử hội thoại.";
+          if (!appReady) {
+            document.querySelector("#connection-state").classList.add("is-error");
+            document.querySelector("#connection-label").textContent = "Không kết nối được";
+          }
           conversationList.replaceChildren();
           const unavailable = document.createElement("p");
           unavailable.className = "history-empty";
@@ -2178,6 +2193,10 @@
       async function sendMessage(text) {
         const message = text.trim();
         if (!message || isSending) return;
+        if (!appReady) {
+          statusMessage.textContent = "Ứng dụng đang kết nối. Nội dung đã soạn vẫn được giữ lại.";
+          return;
+        }
 
         if (!currentConversationId) {
           try {
@@ -2337,7 +2356,7 @@
       input.addEventListener("input", () => {
         input.style.height = "auto";
         input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
-        sendButton.disabled = isSending ? false : !input.value.trim();
+        updateSendButton();
       });
 
       input.addEventListener("keydown", (event) => {
