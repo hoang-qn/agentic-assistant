@@ -2,7 +2,7 @@ const config = await fetch("/api/config").then((response) => response.json());
 if (config.auth_enabled && config.firebase_config) {
   const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js");
   const {
-    getAuth, setPersistence, browserSessionPersistence, signInWithEmailAndPassword,
+    getAuth, setPersistence, browserSessionPersistence, signInWithEmailAndPassword, reload,
     createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail,
     GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
   } = await import("https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js");
@@ -18,7 +18,73 @@ if (config.auth_enabled && config.firebase_config) {
   const resetButton = document.querySelector("#account-reset");
   const submitButton = document.querySelector("#account-submit");
   const googleButton = document.querySelector("#account-google");
+  const verificationPanel = document.querySelector("#account-verification");
+  const verificationEmail = document.querySelector("#account-verification-email");
+  const verificationStatus = document.querySelector("#account-verification-status");
+  const emailLabel = email.closest("label");
+  const passwordLabel = password.closest("label");
   let register = false;
+  let verificationPoll = null;
+  let verificationCheckInFlight = false;
+
+  async function checkEmailVerification(user, announcePending = true) {
+    if (!user || verificationCheckInFlight) return;
+    verificationCheckInFlight = true;
+    try {
+      await reload(user);
+      if (user.emailVerified) {
+        if (verificationPoll) clearInterval(verificationPoll);
+        verificationPoll = null;
+        verificationStatus.textContent = "Đã xác minh. Đang đăng nhập…";
+        await establishSession(user);
+      } else if (announcePending) {
+        verificationStatus.textContent = "Chưa thấy xác nhận. Hãy mở liên kết trong email rồi thử lại.";
+      }
+    } catch (error) {
+      if (announcePending) verificationStatus.textContent = error.message || "Không kiểm tra được. Hãy thử lại.";
+    } finally {
+      verificationCheckInFlight = false;
+    }
+  }
+
+  function startVerificationPolling(user) {
+    if (verificationPoll) clearInterval(verificationPoll);
+    verificationPoll = setInterval(() => {
+      if (!verificationPanel.hidden && document.visibilityState === "visible") {
+        void checkEmailVerification(user, false);
+      }
+    }, 4000);
+  }
+
+  function showVerification(user, message = "") {
+    register = false;
+    document.querySelector("#account-title").textContent = "Xác minh email";
+    document.querySelector("#account-intro").textContent = "Chỉ còn một bước để hoàn tất đăng ký và lưu các cuộc trò chuyện của bạn.";
+    emailLabel.hidden = true;
+    passwordLabel.hidden = true;
+    submitButton.hidden = true;
+    document.querySelector("#account-divider").hidden = true;
+    googleButton.hidden = true;
+    document.querySelector("#account-links").hidden = true;
+    verificationPanel.hidden = false;
+    verificationEmail.textContent = user.email || email.value;
+    verificationStatus.textContent = message;
+    status.textContent = "";
+    document.querySelector("#account-close").textContent = "Tiếp tục dùng thử";
+    startVerificationPolling(user);
+  }
+
+  function showForm() {
+    if (verificationPoll) clearInterval(verificationPoll);
+    verificationPoll = null;
+    emailLabel.hidden = false;
+    passwordLabel.hidden = false;
+    submitButton.hidden = false;
+    document.querySelector("#account-divider").hidden = false;
+    googleButton.hidden = false;
+    document.querySelector("#account-links").hidden = false;
+    verificationPanel.hidden = true;
+  }
 
   function showAuthError(error) {
     const messages = {
@@ -35,6 +101,7 @@ if (config.auth_enabled && config.firebase_config) {
 
   function setMode(isRegister) {
     register = isRegister;
+    showForm();
     document.querySelector("#account-title").textContent = register ? "Tạo tài khoản" : "Đăng nhập";
     document.querySelector("#account-intro").textContent = register
       ? "Tạo tài khoản để lưu các cuộc trò chuyện và tài liệu của bạn."
@@ -48,9 +115,7 @@ if (config.auth_enabled && config.firebase_config) {
 
   async function establishSession(user) {
     if (!user.emailVerified) {
-      await sendEmailVerification(user);
-      status.textContent = "Đã gửi email xác minh. Hãy xác minh rồi đăng nhập lại.";
-      await signOut(auth);
+      showVerification(user, "Email này chưa được xác minh. Hãy mở email để xác minh trước khi tiếp tục.");
       return;
     }
     const response = await fetch("/api/auth/session", {
@@ -80,8 +145,7 @@ if (config.auth_enabled && config.firebase_config) {
       if (register) {
         const result = await createUserWithEmailAndPassword(auth, email.value, password.value);
         await sendEmailVerification(result.user);
-        await signOut(auth);
-        status.textContent = "Đã gửi email xác minh. Hãy xác minh rồi đăng nhập.";
+        showVerification(result.user);
       } else {
         const result = await signInWithEmailAndPassword(auth, email.value, password.value);
         await establishSession(result.user);
@@ -92,6 +156,43 @@ if (config.auth_enabled && config.firebase_config) {
       submitButton.disabled = false;
       googleButton.disabled = false;
     }
+  });
+  document.querySelector("#account-verified").addEventListener("click", async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      setMode(false);
+      status.textContent = "Hãy đăng nhập lại sau khi xác minh email.";
+      return;
+    }
+    verificationStatus.textContent = "Đang kiểm tra trạng thái xác minh…";
+    await checkEmailVerification(user);
+  });
+  document.querySelector("#account-resend-verification").addEventListener("click", async (event) => {
+    const user = auth.currentUser;
+    if (!user) {
+      verificationStatus.textContent = "Phiên đăng ký đã hết. Hãy quay lại đăng nhập để tiếp tục.";
+      return;
+    }
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await sendEmailVerification(user);
+      verificationStatus.textContent = "Đã gửi lại email xác minh. Hãy kiểm tra hộp thư và thư mục spam.";
+    } catch (error) {
+      verificationStatus.textContent = error.code === "auth/too-many-requests"
+        ? "Bạn vừa gửi email gần đây. Hãy chờ một chút rồi thử lại."
+        : "Không gửi lại được email. Hãy thử lại sau.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.querySelector("#account-back-to-login").addEventListener("click", async () => {
+    if (verificationPoll) clearInterval(verificationPoll);
+    verificationPoll = null;
+    await signOut(auth);
+    emailLabel.hidden = false;
+    passwordLabel.hidden = false;
+    setMode(false);
   });
   document.querySelector("#account-reset").addEventListener("click", async () => {
     if (!email.value) { status.textContent = "Nhập email trước khi đặt lại mật khẩu."; return; }

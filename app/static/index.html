@@ -132,6 +132,14 @@
       .account-dialog .account-links { display: flex; justify-content: space-between; gap: 12px; }
       .account-dialog .account-links button { min-height: 32px; padding: 2px 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; }
       .account-dialog p { margin: 3px 0; font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
+      .account-verification { display: grid; gap: 10px; padding: 16px; border: 1px solid #cfe5da; border-radius: 12px; background: #f2faf6; }
+      .account-verification[hidden] { display: none; }
+      .account-verification h3 { margin: 0; color: #225f4e; font-size: 17px; }
+      .account-verification p { margin: 0; }
+      .account-verification-email { color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
+      .account-verification-actions { display: grid; gap: 8px; }
+      .account-verification-actions button:first-child { border-color: var(--accent); background: var(--accent); color: white; font-weight: 650; }
+      .account-verification-status { min-height: 1.5em; color: var(--ink-soft); }
       .account-dialog #account-close { margin-top: 4px; }
       .account-profile { margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-muted); font-size: 14px !important; overflow-wrap: anywhere; }
       .action-panel { display: flex; min-height: 0; max-height: 30vh; flex-direction: column; gap: 8px; }
@@ -1035,6 +1043,17 @@
           <button id="account-mode" type="button">Tạo tài khoản</button>
           <button id="account-reset" type="button">Quên mật khẩu?</button>
         </div>
+        <section id="account-verification" class="account-verification" aria-labelledby="account-verification-title" hidden>
+          <h3 id="account-verification-title">Kiểm tra email của bạn</h3>
+          <p>Email xác minh đã được gửi đến <span id="account-verification-email" class="account-verification-email"></span>.</p>
+          <p>Mở email và nhấn liên kết xác minh. Nếu chưa thấy, hãy kiểm tra thư mục spam.</p>
+          <p id="account-verification-status" class="account-verification-status" role="status" aria-live="polite"></p>
+          <div class="account-verification-actions">
+            <button id="account-verified" type="button">Tôi đã xác minh email</button>
+            <button id="account-resend-verification" type="button">Gửi lại email xác minh</button>
+            <button id="account-back-to-login" type="button">Quay lại đăng nhập</button>
+          </div>
+        </section>
         <button id="account-logout" type="button" hidden>Đăng xuất</button>
         <p id="account-status" role="status" aria-live="polite"></p>
         <button id="account-close" type="button">Tiếp tục dùng thử</button>
