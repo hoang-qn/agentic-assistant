@@ -113,6 +113,132 @@ def _chunk_spans(text: str, chunk_size: int, overlap: int) -> list[tuple[int, in
     return spans
 
 
+_MARKDOWN_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
+_NUMBERED_HEADING = re.compile(
+    r"^\s*(?:\d+(?:\.\d+)*[.)]?|[IVXLCDM]+[.)]|[A-Z][.)])\s+\S.{0,119}$"
+)
+
+
+def _looks_like_heading(line: str) -> str | None:
+    """Recognize explicit headings and common headings preserved by PDF/OCR."""
+
+    markdown = _MARKDOWN_HEADING.match(line)
+    if markdown:
+        return markdown.group(1).strip()
+    candidate = line.strip()
+    if not candidate or len(candidate) > 120:
+        return None
+    if _NUMBERED_HEADING.match(candidate):
+        return candidate
+    letters = [character for character in candidate if character.isalpha()]
+    if len(letters) >= 3 and candidate.upper() == candidate:
+        return candidate
+    words = candidate.split()
+    if (
+        1 < len(words) <= 12
+        and len(candidate) <= 100
+        and candidate.istitle()
+        and candidate[-1:] not in ".!?;"
+    ):
+        return candidate
+    if candidate.endswith(":") and len(candidate) <= 70 and len(letters) >= 3:
+        return candidate
+    return None
+
+
+def _page_sections(
+    text: str, *, paragraph_per_line: bool = False
+) -> list[tuple[str | None, list[str]]]:
+    """Split page text into headings and paragraphs, merging wrapped source lines."""
+
+    sections: list[tuple[str | None, list[str]]] = []
+    heading: str | None = None
+    paragraphs: list[str] = []
+    paragraph_lines: list[str] = []
+
+    def flush_paragraph() -> None:
+        paragraph = " ".join(line.strip() for line in paragraph_lines).strip()
+        if paragraph:
+            paragraphs.append(paragraph)
+        paragraph_lines.clear()
+
+    def flush_section() -> None:
+        flush_paragraph()
+        if heading is not None or paragraphs:
+            sections.append((heading, paragraphs.copy()))
+        paragraphs.clear()
+
+    for line in text.splitlines():
+        detected_heading = _looks_like_heading(line)
+        if detected_heading is not None:
+            flush_section()
+            heading = detected_heading
+        elif line.strip():
+            if paragraph_per_line:
+                flush_paragraph()
+            paragraph_lines.append(line.strip())
+        else:
+            flush_paragraph()
+    flush_section()
+    return sections
+
+
+def _chunk_page_text(
+    text: str, chunk_size: int, overlap: int, *, paragraph_per_line: bool = False
+) -> list[str]:
+    """Pack whole paragraphs under their heading, splitting only oversized text."""
+
+    chunks: list[str] = []
+    for heading, paragraphs in _page_sections(text, paragraph_per_line=paragraph_per_line):
+        heading_prefix = heading or ""
+        separator = "\n\n" if heading_prefix else ""
+        content_limit = chunk_size - len(heading_prefix) - len(separator)
+        if content_limit < 1:
+            # Pathological long headings are still bounded and searchable.
+            for start, end in _chunk_spans(heading_prefix, chunk_size, overlap):
+                value = heading_prefix[start:end].strip()
+                if value:
+                    chunks.append(value)
+            heading_prefix = ""
+            separator = ""
+            content_limit = chunk_size
+
+        current_paragraphs: list[str] = []
+
+        def render(
+            paragraph_items: list[str],
+            prefix: str = heading_prefix,
+            section_separator: str = separator,
+        ) -> str:
+            body = "\n\n".join(paragraph_items)
+            return f"{prefix}{section_separator}{body}" if prefix else body
+
+        def flush_chunk(paragraph_items: list[str] = current_paragraphs) -> None:
+            if paragraph_items:
+                value = render(paragraph_items).strip()
+                if value:
+                    chunks.append(value)
+                paragraph_items.clear()
+
+        for paragraph in paragraphs:
+            if len(paragraph) > content_limit:
+                flush_chunk()
+                paragraph_overlap = min(overlap, content_limit - 1)
+                for start, end in _chunk_spans(paragraph, content_limit, paragraph_overlap):
+                    value = paragraph[start:end].strip()
+                    if value:
+                        chunks.append(render([value]).strip())
+                continue
+            candidate = render([*current_paragraphs, paragraph])
+            if len(candidate) <= chunk_size:
+                current_paragraphs.append(paragraph)
+            else:
+                flush_chunk()
+                current_paragraphs.append(paragraph)
+        flush_chunk()
+    return chunks
+
+
 def chunk_document_pages(
     document: dict[str, Any], *, chunk_size: int = 900, overlap: int = 120
 ) -> list[DocumentChunk]:
@@ -142,10 +268,16 @@ def chunk_document_pages(
         text = _clean_page_text(str(page_entry.get("text", "")))
         if not text:
             continue
-        for chunk_index, (start, end) in enumerate(
-            _chunk_spans(text, chunk_size, overlap), start=1
+        paragraph_per_line = Path(filename).suffix.lower() == ".docx"
+        for chunk_index, chunk_text in enumerate(
+            _chunk_page_text(
+                text,
+                chunk_size,
+                overlap,
+                paragraph_per_line=paragraph_per_line,
+            ),
+            start=1,
         ):
-            chunk_text = text[start:end].strip()
             if not chunk_text:
                 continue
             digest = hashlib.sha256(
@@ -220,8 +352,8 @@ class FastEmbedDenseEmbedder:
             raise RagError("Could not embed the query with the local model.") from error
 
 
-class FastEmbedColbertReranker:
-    """Locally rerank a small candidate set with multilingual ColBERT MaxSim."""
+class FastEmbedMultilingualReranker:
+    """Locally rerank a small candidate set with a multilingual cross encoder."""
 
     def __init__(self, model_name: str, cache_dir: str | None = None) -> None:
         self.model_name = model_name
@@ -233,9 +365,9 @@ class FastEmbedColbertReranker:
         with self._lock:
             if self._model is None:
                 try:
-                    from fastembed import LateInteractionTextEmbedding
+                    from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-                    self._model = LateInteractionTextEmbedding(
+                    self._model = TextCrossEncoder(
                         model_name=self.model_name,
                         cache_dir=self.cache_dir,
                         providers=["CPUExecutionProvider"],
@@ -251,29 +383,15 @@ class FastEmbedColbertReranker:
         if not documents:
             return []
         try:
-            import numpy as np
-
             with self._lock:
                 model = self._get_model()
-                query_vectors = list(model.query_embed([query]))
-                document_vectors = list(model.passage_embed(documents))
-            if len(query_vectors) != 1 or len(document_vectors) != len(documents):
-                raise RagError("The local reranker returned an invalid number of vectors.")
-            query_vector = np.asarray(query_vectors[0], dtype=np.float32)
-            if query_vector.ndim != 2 or query_vector.shape[0] == 0:
-                raise RagError("The local reranker returned an invalid query representation.")
-            scores: list[float] = []
-            for document_vector in document_vectors:
-                document_array = np.asarray(document_vector, dtype=np.float32)
-                if document_array.ndim != 2 or document_array.shape[0] == 0:
-                    raise RagError(
-                        "The local reranker returned an invalid document representation."
-                    )
-                similarities = query_vector @ document_array.T
-                score = float(similarities.max(axis=1).sum())
-                if not math.isfinite(score):
-                    raise RagError("The local reranker returned a non-finite score.")
-                scores.append(score)
+                scores = [float(score) for score in model.rerank(
+                    query, documents, batch_size=8
+                )]
+            if len(scores) != len(documents):
+                raise RagError("The local reranker returned an invalid number of scores.")
+            if any(not math.isfinite(score) for score in scores):
+                raise RagError("The local reranker returned a non-finite score.")
             return scores
         except RagError:
             raise
@@ -504,7 +622,7 @@ class RagIndex:
         chunk_overlap: int = 120,
         embedder: Any | None = None,
         reranker: Any | None = None,
-        reranker_model: str = "answerdotai/answerai-colbert-small-v1",
+        reranker_model: str = "BAAI/bge-reranker-v2-m3-int8",
         model_cache_dir: str | None = None,
     ) -> None:
         if chunk_size < 1 or chunk_overlap < 0 or chunk_overlap >= chunk_size:
@@ -524,7 +642,7 @@ class RagIndex:
         self.reranker = (
             reranker
             if reranker is not None
-            else FastEmbedColbertReranker(
+            else FastEmbedMultilingualReranker(
                 reranker_model,
                 cache_dir=cache_dir,
             )
@@ -709,7 +827,7 @@ class RagIndex:
         sparse_candidates: int = 20,
         document_ids: list[str] | None = None,
     ) -> list[RetrievedChunk]:
-        """Apply multilingual late-interaction scoring to hybrid retrieval candidates."""
+        """Apply multilingual cross-encoder scoring to hybrid retrieval candidates."""
 
         if not 1 <= top_k <= 100:
             raise ValueError("top_k must be between 1 and 100")

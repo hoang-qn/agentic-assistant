@@ -83,7 +83,7 @@ gcloud run deploy agentic-assistant-demo --source . \
   --allow-unauthenticated \
   --min-instances=0 --max-instances=1 --concurrency=8 \
   --cpu=1 --memory=2Gi --timeout=300 \
-  --set-env-vars='DEMO_MODE=true,DEMO_COOKIE_SECURE=true,DEMO_DAILY_CHATS_PER_VISITOR=5,DEMO_DAILY_CHATS_TOTAL=50,DEMO_DAILY_CONVERSATIONS_PER_VISITOR=5,DEMO_DAILY_CONVERSATIONS_TOTAL=50,DEMO_MAX_DOCUMENTS_PER_OWNER=5,DATABASE_PATH=/tmp/agentic-demo/app.db,UPLOAD_DIR=/tmp/agentic-demo/uploads,RAG_STORE_DIR=/tmp/agentic-demo/chroma,GEMINI_MODEL=gemini-3.1-flash-lite,RAG_RERANK_ENABLED=false' \
+  --set-env-vars='DEMO_MODE=true,DEMO_COOKIE_SECURE=true,DEMO_DAILY_CHATS_PER_VISITOR=5,DEMO_DAILY_CHATS_TOTAL=50,DEMO_DAILY_CONVERSATIONS_PER_VISITOR=5,DEMO_DAILY_CONVERSATIONS_TOTAL=50,DEMO_MAX_DOCUMENTS_PER_OWNER=5,DATABASE_PATH=/tmp/agentic-demo/app.db,UPLOAD_DIR=/tmp/agentic-demo/uploads,RAG_STORE_DIR=/tmp/agentic-demo/chroma,GEMINI_MODEL=gemini-3.1-flash-lite,RAG_RERANK_ENABLED=true,RAG_RERANKER_MODEL=BAAI/bge-reranker-v2-m3-int8,RAG_SEARCH_TIMEOUT_SECONDS=90' \
   --set-secrets='DATABASE_URL=agentic-demo-database-url:latest,GEMINI_API_KEY=agentic-demo-gemini-key:latest'
 ```
 

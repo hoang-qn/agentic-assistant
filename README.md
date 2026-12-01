@@ -112,8 +112,11 @@ OCR is limited to 15 scan pages per PDF and 40 megapixels per image; Tesseract h
 timeout per page.
 DOCX/TXT/MD text is extracted as a document. Ask about an uploaded document in chat; the agent can
 read its extracted text and refer to PDF page numbers. Uploads are indexed in the
-persistent local Chroma store using FastEmbed multilingual embeddings; hybrid BM25/vector search
-and a local ColBERT reranker select evidence. The persistent Chroma client stores vectors on disk
+ persistent local Chroma store using FastEmbed multilingual embeddings; hybrid BM25/vector search
+and a multilingual BGE cross-encoder reranker select evidence. For non-English questions, the
+selected chat model also creates an English search variant; both result lists are fused with RRF,
+while the original question is retained for answering. This does not require reindexing existing
+documents. The persistent Chroma client stores vectors on disk
 for this local installation; switch to server-backed Chroma before production or shared hosting.
 The selected multilingual embedding and reranking models are listed in the
 [FastEmbed supported-model documentation](https://qdrant.github.io/fastembed/examples/Supported_Models/);
@@ -121,7 +124,8 @@ Chroma's [persistent client reference](https://docs.trychroma.com/reference/pyth
 local storage mode. Retrieved citations open the source document preview at the referenced page.
 Model files download on first use and stay under `RAG_STORE_DIR/models`.
 Configure `RAG_CHUNK_SIZE`, `RAG_CHUNK_OVERLAP`, candidate counts, `RAG_TOP_K`,
-`RAG_MIN_RELEVANCE_SCORE`, `RAG_RERANK_ENABLED`, and `RAG_RERANK_SCORE_MARGIN` in `.env`.
+`RAG_MIN_RELEVANCE_SCORE`, `RAG_RERANK_ENABLED`, `RAG_RERANK_SCORE_MARGIN`, and
+`RAG_SEARCH_TIMEOUT_SECONDS` in `.env`.
 Run `uv run python -m scripts.evaluate_rag` to compare dense, hybrid, reranked, and confidence-
 filtered retrieval on the fixed bilingual evaluation set. Upload and management endpoints are
 `POST /api/files`, `GET /api/files`, `GET /api/files/{id}`, `POST /api/files/{id}/index`, and

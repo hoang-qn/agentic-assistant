@@ -77,15 +77,16 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(default=10_000_000, ge=1, le=100_000_000)
     rag_store_dir: str = "data/chroma"
     rag_embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-    rag_reranker_model: str = "answerdotai/answerai-colbert-small-v1"
+    rag_reranker_model: str = "BAAI/bge-reranker-v2-m3-int8"
     rag_chunk_size: int = Field(default=900, ge=200, le=5_000)
     rag_chunk_overlap: int = Field(default=120, ge=0, le=2_000)
     rag_dense_candidates: int = Field(default=20, ge=1, le=100)
     rag_sparse_candidates: int = Field(default=20, ge=1, le=100)
-    rag_top_k: int = Field(default=3, ge=1, le=20)
+    rag_top_k: int = Field(default=5, ge=1, le=20)
     rag_min_relevance_score: float = Field(default=0.55, ge=0, le=1)
     rag_rerank_enabled: bool = True
     rag_rerank_score_margin: float = Field(default=0.5, ge=0)
+    rag_search_timeout_seconds: float = Field(default=90, gt=0, le=300)
     ocr_engine: str = "auto"
     max_context_messages: int = Field(default=24, ge=4, le=200)
     max_context_chars: int = Field(default=6_000, ge=4_000, le=120_000)

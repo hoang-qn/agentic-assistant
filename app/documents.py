@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import difflib
 import io
 import json
 import logging
@@ -10,6 +11,7 @@ import os
 import re
 import sqlite3
 import threading
+import unicodedata
 import uuid
 import warnings
 import zipfile
@@ -340,6 +342,47 @@ def _render_pdf_page_for_ocr(data: bytes, page_index: int) -> Image.Image:
             pdf.close()
 
 
+def _pdf_page_has_images(page: Any) -> bool:
+    """Check whether a PDF page contains raster images that may include text."""
+
+    try:
+        return bool(page.images)
+    except Exception:
+        # Prefer OCR when image inspection fails; otherwise mixed scan text could be lost.
+        logger.debug("Could not inspect PDF page images; attempting OCR conservatively")
+        return True
+
+
+def _normalized_ocr_line(value: str) -> str:
+    value = unicodedata.normalize("NFKC", value).casefold()
+    return " ".join(re.findall(r"[^\W_]+", value))
+
+
+def _merge_ocr_text(extracted_text: str, ocr_text: str) -> str:
+    """Append OCR-only lines while suppressing lines already present in PDF text."""
+
+    source_lines = [line.strip() for line in extracted_text.splitlines() if line.strip()]
+    normalized_source = [_normalized_ocr_line(line) for line in source_lines]
+    normalized_source = [line for line in normalized_source if line]
+    source_text = f" {' '.join(normalized_source)} "
+    additions: list[str] = []
+    for line in ocr_text.splitlines():
+        line = line.strip()
+        normalized = _normalized_ocr_line(line)
+        if not normalized or f" {normalized} " in source_text:
+            continue
+        if len(normalized) >= 12 and any(
+            difflib.SequenceMatcher(None, normalized, source).ratio() >= 0.92
+            for source in normalized_source
+            if len(source) >= 12
+        ):
+            continue
+        additions.append(line)
+    if not additions:
+        return extracted_text
+    return "\n".join(part for part in (extracted_text.strip(), "\n".join(additions)) if part)
+
+
 def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
     if not data.startswith(b"%PDF-"):
         raise DocumentProcessingError(
@@ -363,11 +406,26 @@ def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
         truncated_by_ocr_limit = False
         for page_number, page in enumerate(reader.pages, start=1):
             text = page.extract_text() or ""
-            if not _normalize_text(text):
+            has_extractable_text = bool(_normalize_text(text))
+            needs_ocr = not has_extractable_text or _pdf_page_has_images(page)
+            if needs_ocr:
                 if ocr_pages < MAX_OCR_PDF_PAGES:
-                    image = _render_pdf_page_for_ocr(data, page_number - 1)
-                    text = _ocr_image(image)
                     ocr_pages += 1
+                    try:
+                        image = _render_pdf_page_for_ocr(data, page_number - 1)
+                        recognized_text = _ocr_image(image)
+                        text = (
+                            _merge_ocr_text(text, recognized_text)
+                            if has_extractable_text
+                            else recognized_text
+                        )
+                    except DocumentProcessingError:
+                        if not has_extractable_text:
+                            raise
+                        truncated_by_ocr_limit = True
+                        logger.exception(
+                            "OCR failed for a PDF page with selectable text; keeping extracted text"
+                        )
                 else:
                     truncated_by_ocr_limit = True
             pages.append({"page": page_number, "text": text})
