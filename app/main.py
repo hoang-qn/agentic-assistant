@@ -56,12 +56,13 @@ MAX_MESSAGE_LENGTH = 20_000
 
 
 class ChatRequest(BaseModel):
-    """One user message, its provider/model, and an optional conversation ID."""
+    """One user message, its provider/model, and an optional retry of the latest turn."""
 
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
     provider: Literal["cloud", "local", "gemini"] = "cloud"
     model: str | None = Field(default=None, min_length=1, max_length=120)
     conversation_id: str | None = Field(default=None, min_length=1, max_length=64)
+    retry_last: bool = False
 
     @field_validator("message")
     @classmethod
@@ -859,6 +860,8 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
 
     @application.post("/api/chat/stream", tags=["chat"])
     async def chat_stream(payload: ChatRequest, request: Request) -> StreamingResponse:
+        if payload.retry_last and payload.conversation_id is None:
+            raise HTTPException(status_code=422, detail="Không có lượt chat để tạo lại.")
         if demo_store and payload.provider != "gemini":
             raise HTTPException(status_code=403, detail="Bản demo chỉ sử dụng Gemini.")
         if len(payload.message) > app_settings.max_input_chars:
@@ -904,15 +907,34 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             await asyncio.to_thread(demo_store.assign, conversation["id"], demo_owner(request))
 
         previous_messages = await conversation_store.list_messages(conversation["id"])
-        await conversation_store.set_title_from_first_message(
-            conversation["id"], conversation_title(payload.message)
-        )
-        user_message_id = await conversation_store.add_message(
-            conversation["id"], "user", payload.message, "complete"
-        )
-        assistant_message_id = await conversation_store.add_message(
-            conversation["id"], "assistant", "", "pending"
-        )
+        if payload.retry_last:
+            if len(previous_messages) < 2:
+                raise HTTPException(status_code=409, detail="Không tìm thấy lượt chat để tạo lại.")
+            previous_user, previous_assistant = previous_messages[-2:]
+            if (
+                previous_user.get("role") != "user"
+                or previous_user.get("status") != "complete"
+                or previous_assistant.get("role") != "assistant"
+                or previous_assistant.get("status") not in {"complete", "interrupted", "error"}
+                or previous_user.get("content") != payload.message
+            ):
+                raise HTTPException(status_code=409, detail="Lượt chat cuối không thể tạo lại.")
+            user_message_id = previous_user["id"]
+            assistant_message_id = previous_assistant["id"]
+            previous_messages = previous_messages[:-2]
+            await conversation_store.finish_message(
+                assistant_message_id, conversation["id"], "", "pending", sources=[]
+            )
+        else:
+            await conversation_store.set_title_from_first_message(
+                conversation["id"], conversation_title(payload.message)
+            )
+            user_message_id = await conversation_store.add_message(
+                conversation["id"], "user", payload.message, "complete"
+            )
+            assistant_message_id = await conversation_store.add_message(
+                conversation["id"], "assistant", "", "pending"
+            )
         current_conversation = await conversation_store.get_conversation(conversation["id"])
         assert current_conversation is not None
 
@@ -963,6 +985,7 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                     summary=summary,
                     summarized_through_message_id=summary_through,
                     model_name=selected_model,
+                    replace_last_turn=payload.retry_last,
                 )
                 document_scope = None
                 if demo_store:

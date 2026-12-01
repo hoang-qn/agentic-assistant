@@ -213,9 +213,10 @@
       .conversation-list {
         display: flex;
         min-height: 0;
-        flex: 1;
+        flex: 0 1 auto;
         flex-direction: column;
         gap: 5px;
+        max-height: 30vh;
         overflow-y: auto;
         scrollbar-color: #c7d2dd transparent;
         scrollbar-width: thin;
@@ -685,6 +686,21 @@
         font-size: 13px;
         line-height: 1.5;
       }
+      .message-retry {
+        min-height: 34px;
+        margin-top: 8px;
+        padding: 6px 11px;
+        border: 1px solid #d8e4dd;
+        border-radius: 9px;
+        color: #286b57;
+        background: white;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .message-retry:hover:not(:disabled) { background: #f1f8f4; }
+      .message-retry:disabled { cursor: wait; opacity: .6; }
 
       .typing-indicator { display: flex; align-items: center; gap: 5px; height: 22px; }
       .typing-indicator span {
@@ -915,8 +931,9 @@
         }
         .conversation-list {
           flex-direction: row;
-          flex: 1 1 auto;
+          flex: 0 0 auto;
           min-height: 50px;
+          max-height: none;
           overflow-x: auto;
           overflow-y: hidden;
         }
@@ -1070,8 +1087,8 @@
               <label class="sr-only" for="provider-select">Chọn nơi chạy mô hình</label>
               <select id="provider-select" class="provider-select" name="provider">
                 <option value="cloud">Cloud · OpenAI</option>
-                <option value="gemini">Cloud · Gemini</option>
-                <option value="local" selected>Local · vLLM</option>
+                <option value="gemini" selected>Cloud · Gemini</option>
+                <option value="local">Local · vLLM</option>
               </select>
               <label class="sr-only" for="gemini-model-select">Chọn model Gemini</label>
               <select id="gemini-model-select" class="model-select" name="model" aria-label="Model Gemini" hidden></select>
@@ -1693,6 +1710,20 @@
         scrollToLatest();
       }
 
+      function addMessageRetry(body, originalMessage, assistantMessage) {
+        body.querySelector(".message-retry")?.remove();
+        const button = document.createElement("button");
+        button.className = "message-retry";
+        button.type = "button";
+        button.textContent = "Tạo lại câu trả lời";
+        button.addEventListener("click", () => {
+          button.disabled = true;
+          void sendMessage(originalMessage, { retryLast: true, assistantMessage });
+        });
+        body.append(button);
+        return button;
+      }
+
       function appendInline(parent, source) {
         const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
         let cursor = 0;
@@ -2205,8 +2236,9 @@
 
       function renderStoredMessages(messages) {
         clearCurrentTranscript();
-        for (const stored of messages) {
-          const { body, content, sources } = createMessage(stored.role, stored.content || "");
+        for (let index = 0; index < messages.length; index += 1) {
+          const stored = messages[index];
+          const { message, body, content, sources } = createMessage(stored.role, stored.content || "");
           if (stored.role === "assistant" && stored.content) renderMarkdown(content, stored.content);
           renderSources(sources, stored.sources || []);
           if (stored.status === "interrupted") {
@@ -2216,6 +2248,13 @@
           } else if (stored.status === "pending") {
             addMessageError(body, "Lượt trả lời bị gián đoạn khi ứng dụng khởi động lại.");
           }
+          const previous = messages[index - 1];
+          const canRetry = index === messages.length - 1
+            && stored.role === "assistant"
+            && ["complete", "interrupted", "error"].includes(stored.status)
+            && previous?.role === "user"
+            && previous.status === "complete";
+          if (canRetry) addMessageRetry(body, previous.content, message);
         }
         welcome.hidden = messages.length > 0;
         scrollToLatest();
@@ -2385,7 +2424,7 @@
         }
       }
 
-      async function sendMessage(text) {
+      async function sendMessage(text, { retryLast = false, assistantMessage = null } = {}) {
         const message = text.trim();
         if (!message || isSending) return;
         if (!appReady) {
@@ -2410,9 +2449,24 @@
           }
         }
 
-        createMessage("user", message);
-        const assistantMessage = createMessage("assistant");
-        const { body, content, sources } = assistantMessage;
+        let userArticle = null;
+        let assistantArticle = assistantMessage;
+        if (retryLast && assistantArticle) {
+          const retryBody = assistantArticle.querySelector(".message-body");
+          retryBody.querySelectorAll(".message-error, .message-retry, .tool-activity, .typing-indicator")
+            .forEach((element) => element.remove());
+          const retryContent = retryBody.querySelector(".message-content");
+          retryContent.replaceChildren();
+          const retrySources = retryBody.querySelector(".message-sources");
+          retrySources.querySelector("ol")?.replaceChildren();
+          retrySources.hidden = true;
+        } else {
+          userArticle = createMessage("user", message).message;
+          assistantArticle = createMessage("assistant").message;
+        }
+        const body = assistantArticle.querySelector(".message-body");
+        const content = body.querySelector(".message-content");
+        const sources = body.querySelector(".message-sources");
         const toolActivity = document.createElement("p");
         toolActivity.className = "tool-activity";
         toolActivity.setAttribute("aria-live", "polite");
@@ -2434,6 +2488,7 @@
         let pending = "";
         let streamError = null;
         let gotDone = false;
+        let responseAccepted = false;
 
         const handleFrame = (frame) => {
           const parsed = frameToEvent(frame);
@@ -2489,10 +2544,12 @@
               provider: providerSelect.value,
               ...(providerSelect.value === "gemini" ? { model: geminiModelSelect.value } : {}),
               conversation_id: currentConversationId,
+              ...(retryLast ? { retry_last: true } : {}),
             }),
             signal: controller.signal,
           });
           if (!response.ok) throw new Error(await readValidationError(response));
+          responseAccepted = true;
           if (!response.body) throw new Error("Trình duyệt không đọc được luồng phản hồi.");
 
           const reader = response.body.getReader();
@@ -2516,6 +2573,7 @@
           if (answer) renderMarkdown(content, answer);
           if (streamError) {
             addMessageError(body, streamError);
+            addMessageRetry(body, message, assistantArticle);
             statusMessage.textContent = streamError;
           } else {
             statusMessage.textContent = "Câu trả lời đã hoàn tất";
@@ -2523,13 +2581,41 @@
         } catch (error) {
           typing.remove();
           if (error.name === "AbortError") {
-            if (answer) renderMarkdown(content, answer);
-            else content.textContent = "Đã dừng trước khi có nội dung.";
-            statusMessage.textContent = "Đã dừng tạo câu trả lời";
+            if (responseAccepted) {
+              if (answer) renderMarkdown(content, answer);
+              else content.textContent = "Đã dừng trước khi có nội dung.";
+              addMessageRetry(body, message, assistantArticle);
+              statusMessage.textContent = "Đã dừng tạo câu trả lời";
+            } else if (retryLast) {
+              addMessageError(body, "Đã hủy yêu cầu tạo lại trước khi bắt đầu.");
+              addMessageRetry(body, message, assistantArticle);
+              statusMessage.textContent = "Đã hủy yêu cầu tạo lại";
+            } else {
+              userArticle?.remove();
+              assistantArticle?.remove();
+              input.value = message;
+              input.style.height = "auto";
+              showComposerFeedback("Đã hủy trước khi bắt đầu xử lý. Tin nhắn vẫn nằm trong khung soạn.");
+              statusMessage.textContent = "Đã hủy trước khi bắt đầu xử lý";
+            }
           } else {
-            if (answer) renderMarkdown(content, answer);
-            addMessageError(body, error.message || "Không gửi được tin nhắn. Vui lòng thử lại.");
-            statusMessage.textContent = error.message || "Không gửi được tin nhắn.";
+            if (responseAccepted) {
+              if (answer) renderMarkdown(content, answer);
+              addMessageError(body, error.message || "Không gửi được tin nhắn. Vui lòng thử lại.");
+              addMessageRetry(body, message, assistantArticle);
+              statusMessage.textContent = error.message || "Không gửi được tin nhắn.";
+            } else if (retryLast) {
+              addMessageError(body, error.message || "Không thể tạo lại câu trả lời. Vui lòng thử lại.");
+              addMessageRetry(body, message, assistantArticle);
+              statusMessage.textContent = error.message || "Không thể tạo lại câu trả lời.";
+            } else {
+              userArticle?.remove();
+              assistantArticle?.remove();
+              input.value = message;
+              input.style.height = "auto";
+              showComposerFeedback(error.message || "Không gửi được tin nhắn. Vui lòng thử lại.");
+              statusMessage.textContent = error.message || "Không gửi được tin nhắn.";
+            }
           }
         } finally {
           activeController = null;
@@ -2560,8 +2646,8 @@
       input.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
           event.preventDefault();
-          if (isSending) activeController?.abort();
-          else if (input.value.trim()) void sendMessage(input.value);
+          if (isSending) return;
+          if (input.value.trim()) void sendMessage(input.value);
         }
       });
 

@@ -1004,6 +1004,7 @@ async def stream_conversation_response(
     summary: str = "",
     summarized_through_message_id: str | None = None,
     model_name: str | None = None,
+    replace_last_turn: bool = False,
 ) -> AsyncIterator[AgentStreamEvent]:
     """Stream an agent reply while retaining F09's durable visible conversation thread."""
 
@@ -1497,6 +1498,9 @@ async def stream_conversation_response(
         snapshot = await graph.aget_state(config)
         checkpoint_messages = list(snapshot.values.get("messages", [])) if snapshot.values else []
         prior_messages = checkpoint_messages or history_messages()
+        if replace_last_turn:
+            replaced_ids = {user_message_id, assistant_message_id}
+            prior_messages = [item for item in prior_messages if item.id not in replaced_ids]
         if summarized_through_message_id:
             marker_index = next(
                 (
