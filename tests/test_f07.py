@@ -375,8 +375,10 @@ async def test_agent_reads_uploaded_document_and_uses_page_context(monkeypatch, 
     model = DocumentToolModel(stored["id"])
     monkeypatch.setattr(agent, "build_chat_model", lambda *_args: model)
 
-    async def select_read_tool(_model, _message, tools, _history, *, allow_memory_write):
-        del allow_memory_write
+    async def select_read_tool(
+        _model, _message, tools, _history, *, allow_memory_write, max_tool_selections=5
+    ):
+        del allow_memory_write, max_tool_selections
         return [item for item in tools if item.name == "read_uploaded_document"], True
 
     monkeypatch.setattr(agent, "_select_tools_with_model", select_read_tool)

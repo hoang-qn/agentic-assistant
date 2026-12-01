@@ -919,7 +919,7 @@
           </span>
         </a>
         <div class="topbar-actions">
-          <button id="account-button" class="account-button" type="button" hidden>Dùng thử · Đăng nhập</button>
+          <button id="account-button" class="account-button" type="button" hidden>Đăng nhập</button>
           <span id="temporary-indicator" class="temporary-indicator" role="status" aria-live="polite" hidden>Cuộc trò chuyện tạm thời · sẽ xóa khi tải lại trang</span>
           <span class="connection-state"><span class="connection-dot"></span> Sẵn sàng trò chuyện</span>
         </div>
@@ -1282,7 +1282,7 @@
         const profile = await response.json();
         const button = document.querySelector("#account-button");
         button.hidden = false;
-        button.textContent = profile.role === "guest" ? "Dùng thử · Đăng nhập" : `${profile.email || "Tài khoản"} · ${profile.role === "owner" ? "Chủ" : "Người dùng"}`;
+        button.textContent = profile.role === "guest" ? "Đăng nhập" : `${profile.email || "Tài khoản"} · ${profile.role === "owner" ? "Chủ" : "Người dùng"}`;
         const signedIn = profile.role !== "guest";
         document.querySelector("#account-title").textContent = signedIn ? "Tài khoản của bạn" : "Đăng nhập";
         document.querySelector("#account-intro").hidden = signedIn;
@@ -2152,13 +2152,15 @@
               ? parsed.data.tools.map((name) => String(name).replaceAll("_", " "))
               : [];
             toolActivity.hidden = false;
-            toolActivity.textContent = parsed.data.source === "model"
+            toolActivity.textContent = parsed.data.needs_clarification
+              ? "Cần làm rõ yêu cầu trước khi chạy công cụ"
+              : parsed.data.plan
+                ? `Kế hoạch: ${parsed.data.plan}`
+                : parsed.data.source === "model"
               ? selectedTools.length
                 ? `Model chọn công cụ: ${selectedTools.join(", ")}`
                 : "Model chọn trả lời trực tiếp"
-              : parsed.data.source === "guardrail"
-                ? "Đây là lời đính chính; bỏ qua tìm kiếm tài liệu"
-                : "Router từ khóa dự phòng được dùng do model không trả về lựa chọn hợp lệ";
+              : "Kế hoạch công cụ chưa hợp lệ; cần làm rõ trước khi tiếp tục";
             scrollToLatest();
           } else if (parsed.event === "tool") {
             const name = String(parsed.data.name || "công cụ").replaceAll("_", " ");

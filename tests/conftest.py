@@ -14,13 +14,19 @@ def without_tool_router(monkeypatch):
     """
 
     async def use_available_tools(
-        _model, _message, tools, _history, *, allow_memory_write
+        _model, _message, tools, _history, *, allow_memory_write, max_tool_selections=5
     ):
+        del max_tool_selections
         candidates = [
             item for item in tools
-            if allow_memory_write or getattr(item, "name", None) not in {
-                "save_user_memory", "forget_user_memory"
+            if getattr(item, "name", None) not in {
+                "read_uploaded_document", "list_uploaded_documents", "search_knowledge_base"
             }
+            and (
+                allow_memory_write or getattr(item, "name", None) not in {
+                    "save_user_memory", "forget_user_memory"
+                }
+            )
         ]
         return candidates, True
 

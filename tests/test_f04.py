@@ -474,6 +474,14 @@ async def test_agent_searches_then_fetches_and_reuses_citation_number(
     }
     monkeypatch.setattr(agent, "build_chat_model", lambda *_args: model)
 
+    async def select_search_and_fetch(
+        _model, _message, tools, _history, *, allow_memory_write, max_tool_selections=5
+    ):
+        del allow_memory_write, max_tool_selections
+        return [item for item in tools if item.name in {"web_search", "web_fetch"}], True
+
+    monkeypatch.setattr(agent, "_select_tools_with_model", select_search_and_fetch)
+
     async def fake_search(*_args, **_kwargs):
         return search_result
 

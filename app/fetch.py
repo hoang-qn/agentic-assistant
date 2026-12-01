@@ -635,7 +635,12 @@ def _error_payload(error: WebFetchError) -> str:
 
 @tool(args_schema=WebFetchArguments)
 async def web_fetch(url: str, max_chars: int = DEFAULT_FETCH_CHARACTERS) -> str:
-    """Read a public HTML or text page and return bounded text with citation metadata."""
+    """Read a specific public web page after its URL is known.
+
+    Use this to inspect a page found by web search or supplied by the user; it
+    does not discover pages. Returns bounded page text and citation metadata.
+    Do not use it for files uploaded to the assistant.
+    """
 
     from app.config import get_settings
 

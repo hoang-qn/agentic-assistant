@@ -558,6 +558,14 @@ async def test_agent_knowledge_search_emits_page_citation_and_links_to_preview(
     monkeypatch.setattr(knowledge, "get_rag_index", lambda _settings: fake_index)
     model = KnowledgeToolModel()
     monkeypatch.setattr(agent, "build_chat_model", lambda *_args: model)
+
+    async def select_knowledge(
+        _model, _message, tools, _history, *, allow_memory_write, max_tool_selections=5
+    ):
+        del allow_memory_write, max_tool_selections
+        return [item for item in tools if item.name == "search_knowledge_base"], True
+
+    monkeypatch.setattr(agent, "_select_tools_with_model", select_knowledge)
     settings = Settings(
         openai_api_key="test-key",
         database_path=str(tmp_path / "agent-knowledge.db"),

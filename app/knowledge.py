@@ -71,7 +71,13 @@ async def search_knowledge_base(
     top_k: int | None = None,
     document_ids: list[str] | None = None,
 ) -> str:
-    """Search uploaded documents for grounded evidence and page-level citations."""
+    """Search only the user's uploaded files for grounded evidence and page citations.
+
+    Use this when the user asks what a file they uploaded says, requests a summary,
+    or asks for a fact from those files. This is not a public Internet search and
+    cannot provide newly changing facts. Accepts a natural-language query and may
+    be limited to explicit uploaded document IDs.
+    """
 
     from app.config import get_settings
 

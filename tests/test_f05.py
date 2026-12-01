@@ -197,6 +197,14 @@ class CalculatorSelectingModel(BaseChatModel):
 async def test_agent_selects_calculator_and_uses_its_result(tmp_path, monkeypatch) -> None:
     model = CalculatorSelectingModel()
     monkeypatch.setattr(agent, "build_chat_model", lambda *_args: model)
+
+    async def select_calculator(
+        _model, _message, tools, _history, *, allow_memory_write, max_tool_selections=5
+    ):
+        del allow_memory_write, max_tool_selections
+        return [item for item in tools if item.name == "calculator"], True
+
+    monkeypatch.setattr(agent, "_select_tools_with_model", select_calculator)
     available_tools = get_agent_tools()
     assert {tool.name for tool in available_tools} >= {"calculator", "simple_interest"}
 

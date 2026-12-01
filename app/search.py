@@ -314,7 +314,12 @@ async def web_search(
     include_domains: list[str] | None = None,
     exclude_domains: list[str] | None = None,
 ) -> str:
-    """Search the web and return numbered source citations with URLs and snippets."""
+    """Search public Internet pages for current or general external information.
+
+    Use this when the answer depends on public web sources, fresh facts, or news.
+    Do not use it to search files uploaded by the user. Returns up to five titled
+    sources with URLs, short excerpts, and publication dates when available.
+    """
 
     from app.config import get_settings
 

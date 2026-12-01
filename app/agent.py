@@ -86,35 +86,6 @@ _MEMORY_WRITE_NEGATION = re.compile(
     r"(?:remember|save|store|forget|ghi nhớ|lưu|quên)\b"
 )
 _memory_write_permission: ContextVar[bool] = ContextVar("memory_write_permission", default=False)
-_VOLATILE_FACT_QUERY = re.compile(
-    r"(?i)(?:"
-    r"\bgiá\b(?!\s*trị\b)|\btỷ giá\b|\btỉ giá\b|\blãi suất\b|"
-    r"\bthời tiết\b|\btin tức\b|\bmới nhất\b|\bcập nhật\b|\bgiá cả\b|"
-    r"\btổng thống\b|\bthủ tướng\b|\bgiám đốc\b|\bbầu cử\b|"
-    r"\bkết quả\b|\btỉ số\b|\blịch thi đấu\b|\bxảy ra hôm nay\b|"
-    r"\bprice\b|\bcost\b|\bhow much\b|\bexchange rate\b|\binterest rate\b|"
-    r"\bweather\b|\bnews\b|\blatest\b|\bupdated?\b|\bwhat happened today\b|"
-    r"\bpresident\b|\bprime minister\b|\bceo\b|\belection\b|"
-    r"\bstock\b|\bcrypto\b|\bforecast\b|\bscore\b|\bstandings\b|\bschedule\b"
-    r")"
-)
-_LOCAL_DATETIME_QUERY = re.compile(
-    r"(?i)(?:"
-    r"hôm nay là ngày nào|ngày hôm nay là ngày bao nhiêu|"
-    r"mấy giờ (?:rồi|hiện tại|bây giờ)|"
-    r"what(?:'s| is) the (?:current )?(?:date|time)|what time is it"
-    r")"
-)
-_SPECIALIZED_LIVE_QUERY = re.compile(
-    r"(?i)(thời tiết|weather|tỷ giá|tỉ giá|exchange rate|currency|"
-    r"github|gmail|email|calendar|lịch cá nhân|telegram|task|công việc|mcp|"
-    r"browser|trình duyệt)"
-)
-_UPLOADED_DOCUMENT_QUERY = re.compile(
-    r"(?i)(?:\b(?:tài liệu|tệp|file|document|uploaded|pdf|docx|markdown)\b|"
-    r"đã tải lên|trong file|trong tài liệu|file này|tài liệu này|"
-    r"nội dung (?:này|file|tài liệu)|trang số?\s*\d+)"
-)
 _DOCUMENT_NUMBER_REFERENCE = re.compile(
     r"(?i)\b(?:tài liệu|tệp|file|document)s?\s*"
     r"(?:(?:số|thứ|number)\s*)?#?\s*"
@@ -125,57 +96,15 @@ _DOCUMENT_OVERVIEW_QUERY = re.compile(
     r"(?:nói về|chủ đề|nội dung chính|tóm tắt).{0,60}tài liệu|"
     r"what.{0,30}document.{0,30}about|summari[sz]e.{0,30}document|document overview)"
 )
-_DOCUMENT_INVENTORY_QUERY = re.compile(
-    r"(?i)(?:có\s+(?:bao nhiêu|mấy)\s+(?:tài liệu|tệp|file)|"
-    r"(?:tài liệu|tệp|file)\s+hiện\s+có\s+(?:bao nhiêu|mấy)|"
-    r"liệt kê\s+(?:các\s+)?(?:tài liệu|tệp|file)|"
-    r"danh sách\s+(?:tài liệu|tệp|file)|"
-    r"how many\s+(?:documents?|files?)|list\s+(?:my\s+)?(?:documents?|files?))"
-)
-_DOCUMENT_CONTENT_REQUEST = re.compile(
-    r"(?i)(?:tài liệu.{0,80}(?:nói về gì|nội dung|tóm tắt|đề cập|giải thích|trả lời|tìm|trích)|"
-    r"(?:tóm tắt|đọc|trích|tìm|tra cứu|giải thích|trả lời câu hỏi).{0,80}"
-    r"(?:tài liệu|tệp|file|document|pdf|docx)|"
-    r"(?:what.{0,30}file|summari[sz]e.{0,30}(?:file|document)|"
-    r"extract.{0,30}(?:file|document)))"
-)
-_DOCUMENT_CORRECTION = re.compile(
-    r"(?i)(?:bạn.{0,20}nhầm|nhầm sang|ý mình là|ý tôi là|"
-    r"mình chỉ nhắc|tôi chỉ nhắc|nhắc nhở|đính chính|sửa lại|"
-    r"không phải.{0,30}(?:tài liệu|file|tệp)|not that document|you mean the wrong file)"
-)
-_INTEGRATION_TOOL_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (r"thời tiết|weather", ("weather_lookup",)),
-    (r"tỷ giá|tỉ giá|exchange rate|currency|đổi tiền", ("currency_convert",)),
-    (r"github|repository|\brepo\b|release", ("github_search", "github_releases")),
-    (r"email|gmail|hộp thư|thư điện tử|gửi thư|soạn thư", (
-        "gmail_search", "gmail_read", "propose_email_send", "propose_email_draft")),
-    (r"calendar|lịch của tôi|lịch cá nhân|cuộc họp|đặt lịch|lên lịch|tạo lịch|sự kiện", (
-        "calendar_events", "propose_calendar_event")),
-    (r"\btask\b|công việc|việc cần làm|issue", (
-        "task_list", "propose_task_create", "propose_task_update")),
-    (r"telegram|gửi thông báo", ("propose_telegram_notification",)),
-    (r"browser|trình duyệt|điền biểu mẫu|điền form|nhấp vào|bấm vào|"
-     r"mở trang|mở website|truy cập trang|thao tác trên web", (
-        "browser_open", "browser_observe", "browser_fill", "browser_propose_click")),
-)
-_INTEGRATION_TOOL_NAMES = frozenset(
-    name for _, group in _INTEGRATION_TOOL_GROUPS for name in group
-)
+@dataclass(frozen=True)
+class ToolRoutePlan:
+    """A compact action decision without a private reasoning trace."""
 
-
-def _select_tools_for_message(
-    message: str, tools: list[Any], extra_names: frozenset[str] = frozenset()
-) -> list[Any]:
-    relevant = set(extra_names)
-    for pattern, group in _INTEGRATION_TOOL_GROUPS:
-        if re.search(pattern, message, flags=re.I):
-            relevant.update(group)
-    return [
-        tool for tool in tools
-        if (getattr(tool, "name", None) not in _INTEGRATION_TOOL_NAMES
-            or getattr(tool, "name", None) in relevant)
-    ]
+    action: str
+    plan: str = ""
+    needs_clarification: bool = False
+    clarification_question: str | None = None
+    source: str = "model"
 
 
 def _requested_document_numbers(message: str) -> list[int]:
@@ -194,8 +123,9 @@ async def _select_tools_with_model(
     history: list[dict[str, Any]],
     *,
     allow_memory_write: bool,
-) -> tuple[list[Any], bool]:
-    """Use the selected chat model to shortlist tools before the main agent call."""
+    max_tool_selections: int = 5,
+) -> tuple[list[Any], bool, ToolRoutePlan]:
+    """Use semantic tool descriptions to choose an action before exposing tools to the agent."""
 
     candidates = [
         item for item in tools
@@ -204,39 +134,62 @@ async def _select_tools_with_model(
         }
     ]
     if not candidates:
-        return [], True
-    catalog = []
-    for item in candidates:
-        name = getattr(item, "name", None) or getattr(item, "__name__", "")
-        description = getattr(item, "description", None) or getattr(item, "__doc__", "") or ""
-        catalog.append({"name": name, "description": " ".join(str(description).split())[:180]})
+        return [], True, ToolRoutePlan("answer", "Không cần công cụ.")
     recent_turns = [
         f"{row.get('role', 'user')}: {str(row.get('content', ''))[:350]}"
         for row in history[-4:]
         if row.get("status") == "complete"
     ]
+    catalog: list[dict[str, Any]] = []
+    for item in candidates:
+        name = getattr(item, "name", None) or getattr(item, "__name__", "")
+        description = getattr(item, "description", None) or getattr(item, "__doc__", "") or ""
+        schema = getattr(item, "args_schema", None)
+        try:
+            schema_fields = schema.model_json_schema().get("properties", {})
+        except (AttributeError, TypeError, ValueError):
+            schema_fields = {}
+        parameters = {
+            key: {
+                "type": value.get("type"),
+                "description": str(value.get("description", ""))[:120],
+            }
+            for key, value in schema_fields.items()
+            if isinstance(value, dict)
+        }
+        catalog.append({
+            "name": name,
+            "description": " ".join(str(description).split())[:500],
+            "parameters": parameters,
+        })
     router_messages = [
         (
             "system",
-            "You are a tool router. Select only tools needed to answer the latest user message. "
-            "Use the conversation context to resolve follow-up references. Select zero tools for "
-            "ordinary conversation or if tools do not help. You may select up to four tools. "
-            "A message that merely mentions a document, corrects the assistant, or gives feedback "
-            "does not need document search. Select search_knowledge_base only when the user asks "
-            "a substantive question about uploaded content, asks to summarize/read it, or asks "
-            "to find a fact inside it. "
-            "Never invent tool names. Return only JSON with this exact shape: "
-            '{"tools": ["tool_name"]}.',
+            "You are an intent-aware tool selector. Decide whether to answer directly, use one "
+            "or more tools, or ask one concise clarification question. Choose tools by matching "
+            "the user's goal and conversation context to each tool's capabilities, inputs, and "
+            "outputs; do not rely on exact words or fixed intent categories. Use prior turns only "
+            "to resolve references. Current or changing facts should use a tool that provides "
+            "fresh external data when available. Uploaded-file questions should use tools that "
+            "search or read the user's uploaded files; public web results are not a substitute. "
+            "A correction, mention, or feedback about an earlier answer does not by itself ask "
+            "for a new lookup. Select no tools for ordinary conversation. Select only the tools "
+            "needed for the next step; multiple tools are allowed when the task depends on them. "
+            "Ask for clarification only when missing information could materially change the "
+            "tool or its arguments. Never provide chain-of-thought. Return JSON only with this "
+            "shape: {\"action\":\"answer|use_tools|clarify\",\"tools\":[\"exact_tool_name\"],"
+            "\"plan\":\"short user-facing plan\",\"clarification_question\":null}.",
         ),
         (
             "human",
             f"Recent conversation:\n{chr(10).join(recent_turns) or '(none)'}\n\n"
-            f"Latest user message:\n{message}\n\nAvailable tools:\n"
-            f"{json.dumps(catalog, ensure_ascii=False, separators=(',', ':'))}",
+            f"Latest user message:\n{message}\n\nAvailable tools and capabilities:\n"
+            f"{json.dumps(catalog, ensure_ascii=False, separators=(',', ':'))}\n\n"
+            f"You may select at most {max_tool_selections} tools for this turn.",
         ),
     ]
     try:
-        response = await model.bind(max_tokens=160, temperature=0).ainvoke(router_messages)
+        response = await model.bind(max_tokens=240, temperature=0).ainvoke(router_messages)
         raw = _message_text(response)
         raw = re.sub(r"<think>.*?</think>", "", raw, flags=re.I | re.S).strip()
         raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I)
@@ -244,29 +197,54 @@ async def _select_tools_with_model(
         if not match:
             raise ValueError("The tool router did not return JSON.")
         selection = json.loads(match.group(0))
+        action = selection.get("action") if isinstance(selection, dict) else None
         names = selection.get("tools") if isinstance(selection, dict) else None
+        plan = selection.get("plan", "") if isinstance(selection, dict) else None
+        clarification_question = (
+            selection.get("clarification_question") if isinstance(selection, dict) else None
+        )
         valid_names = {entry["name"] for entry in catalog}
-        if not isinstance(names, list) or any(name not in valid_names for name in names):
-            raise ValueError("The tool router returned an invalid tool name.")
-        selected_names = set(names[:4])
-        return [
+        if (
+            action not in {"answer", "use_tools", "clarify"}
+            or not isinstance(names, list)
+            or len(names) > max_tool_selections
+            or any(not isinstance(name, str) or name not in valid_names for name in names)
+            or len(names) != len(set(names))
+            or not isinstance(plan, str)
+            or len(plan) > 180
+            or (clarification_question is not None and not isinstance(clarification_question, str))
+            or (isinstance(clarification_question, str) and len(clarification_question) > 300)
+        ):
+            raise ValueError("The tool router returned an invalid action or tool name.")
+        if action == "answer" and names:
+            raise ValueError("Answer action cannot select tools.")
+        if action == "use_tools" and not names:
+            raise ValueError("Tool action must select at least one tool.")
+        if action == "clarify" and names:
+            raise ValueError("Clarification action cannot select tools.")
+        if action == "clarify" and not clarification_question:
+            raise ValueError("Clarification action must include a question.")
+        selected = [
             item for item in candidates
             if (getattr(item, "name", None) or getattr(item, "__name__", ""))
-            in selected_names
-        ], True
+            in set(names)
+        ]
+        if action == "clarify":
+            return [], True, ToolRoutePlan(
+                "clarify", plan, True, clarification_question
+            )
+        if action == "answer":
+            return [], True, ToolRoutePlan("answer", plan or "Trả lời trực tiếp.")
+        return selected, True, ToolRoutePlan("use_tools", plan or "Dùng công cụ phù hợp.")
     except Exception:
-        # Keep chat usable if a provider cannot follow the router's JSON contract.
-        return _select_tools_for_message(message, candidates), False
-
-
-def _requires_web_search(message: str) -> bool:
-    """Route volatile facts through web search before any model answer is generated."""
-
-    return (
-        not _LOCAL_DATETIME_QUERY.search(message)
-        and not _SPECIALIZED_LIVE_QUERY.search(message)
-        and bool(_VOLATILE_FACT_QUERY.search(message))
-    )
+        question = (
+            "Mình chưa chọn được công cụ phù hợp cho yêu cầu này. Bạn mô tả rõ hơn kết quả "
+            "muốn nhận được nhé."
+        )
+        return [], False, ToolRoutePlan(
+            "clarify", "Cần làm rõ yêu cầu trước khi chọn công cụ.", True, question,
+            source="invalid_plan",
+        )
 
 
 def memory_write_requested(message: str) -> bool:
@@ -435,6 +413,15 @@ class ToolExecutionMiddleware(AgentMiddleware):
         self._calls = 0
         self._lock = asyncio.Lock()
         self._sources_by_url: dict[str, dict[str, Any]] = {}
+        self._allowed_tool_names: frozenset[str] | None = None
+
+    def restrict_to_tools(self, tools: list[Any]) -> None:
+        """Reject any model tool call outside the validated per-turn route plan."""
+
+        self._allowed_tool_names = frozenset(
+            getattr(tool, "name", None) or getattr(tool, "__name__", "")
+            for tool in tools
+        )
 
     def _capture_sources(self, name: str, result: Any, writer: Any) -> Any:
         if not isinstance(result, ToolMessage) or not isinstance(result.content, str):
@@ -600,6 +587,18 @@ class ToolExecutionMiddleware(AgentMiddleware):
                 call_id=call_id,
                 code="unknown_tool",
                 message="This tool is not registered and was not executed.",
+            )
+        if (
+            self._allowed_tool_names is not None
+            and name not in self._allowed_tool_names
+        ):
+            log_event(logger, logging.WARNING, "agent.tool", tool=name, status="route_blocked")
+            writer({"kind": "tool", "name": name, "status": "blocked"})
+            return _tool_error_message(
+                name=name,
+                call_id=call_id,
+                code="tool_not_in_route_plan",
+                message="This tool was not selected in the validated route plan and was not run.",
             )
         async with self._lock:
             if self._calls >= self.max_tool_calls:
@@ -1036,21 +1035,21 @@ async def stream_conversation_response(
     )
     model = build_chat_model(settings, provider, model_name)
     middleware = ToolExecutionMiddleware(settings)
-    from app.collaboration import aggregate_evidence, needs_collaboration, run_collaboration
+    from app.collaboration import aggregate_evidence, run_collaboration
 
-    requires_collaboration = (
-        not message.strip().casefold().startswith("/skill ")
-        and needs_collaboration(message)
-    )
+    # Workflow shortcuts remain available as explicit slash commands. Ordinary
+    # language is always routed by the model against the registered tool catalog.
+    requires_collaboration = message.strip().casefold().startswith("/collaborate ")
     selected_skill = (
-        None if requires_collaboration
-        else select_skill(message, load_skills(Path(settings.skills_dir)))
+        select_skill(message, load_skills(Path(settings.skills_dir)))
+        if message.strip().casefold().startswith("/skill ") else None
     )
     available_tools = list(get_agent_tools())
     if settings.demo_mode:
         safe_names = {
             "calculator", "simple_interest", "datetime_tool", "web_search", "web_fetch",
-            "read_uploaded_document", "search_knowledge_base", "weather_lookup",
+            "read_uploaded_document", "list_uploaded_documents", "search_knowledge_base",
+            "weather_lookup",
             "currency_convert",
         }
         available_tools = [tool for tool in available_tools if tool.name in safe_names]
@@ -1065,9 +1064,17 @@ async def stream_conversation_response(
         and selected_skill is not None
         and selected_skill.name == "web_research"
     )
-    requires_web_search = (
-        not requires_collaboration and selected_skill is None and _requires_web_search(message)
-    )
+    tool_route_clarification: str | None = None
+    if requires_collaboration:
+        yield AgentStreamEvent("route", {
+            "intent": "multi_step", "plan": "Nghiên cứu và đối chiếu nhiều nguồn.",
+            "tools": ["research_and_knowledge"], "source": "policy",
+        })
+    elif requires_research:
+        yield AgentStreamEvent("route", {
+            "intent": "web", "plan": "nghiên cứu và kiểm chứng trên web",
+            "tools": ["web_research"], "source": "policy",
+        })
     mandatory_search_content: str | None = None
     mandatory_search_failure: str | None = None
     if requires_collaboration:
@@ -1103,120 +1110,64 @@ async def stream_conversation_response(
         else:
             mandatory_search_failure = "Mình chưa tìm được nguồn để kiểm chứng nghiên cứu này."
             yield AgentStreamEvent("tool", {"name": "web_research", "status": "error"})
-    if requires_web_search:
-        from app.search import MAX_SEARCH_RESULTS, web_search
-
-        yield AgentStreamEvent("tool", {"name": "web_search", "status": "started"})
-        settings_token = set_settings_context(settings)
-        try:
-            async with asyncio.timeout(settings.tool_timeout_seconds):
-                raw_search_result = await web_search.ainvoke(
-                    {"query": message, "max_results": MAX_SEARCH_RESULTS}
-                )
-        except Exception:
-            raw_search_result = json.dumps(
-                {"ok": False, "error": {"code": "search_failed"}},
-                ensure_ascii=False,
-            )
-        finally:
-            reset_settings_context(settings_token)
-
-        try:
-            search_payload = json.loads(raw_search_result)
-        except (TypeError, json.JSONDecodeError):
-            search_payload = {"ok": False, "error": {"code": "search_invalid_response"}}
-        if not isinstance(search_payload, dict):
-            search_payload = {"ok": False, "error": {"code": "search_invalid_response"}}
-        search_sources = search_payload.get("sources") if isinstance(search_payload, dict) else None
-        if search_payload.get("ok") is True and isinstance(search_sources, list) and search_sources:
-            source_events: list[dict[str, Any]] = []
-            captured_search = middleware._capture_sources(
-                "web_search",
-                ToolMessage(
-                    content=json.dumps(search_payload, ensure_ascii=False, separators=(",", ":")),
-                    name="web_search",
-                    tool_call_id="mandatory-web-search",
-                ),
-                source_events.append,
-            )
-            if middleware._tool_result_failed(captured_search) or not middleware._sources_by_url:
-                mandatory_search_failure = (
-                    "Mình chưa tìm được nguồn web để xác minh thông tin hiện tại. "
-                    "Bạn thử lại sau nhé."
-                )
-                yield AgentStreamEvent("tool", {"name": "web_search", "status": "error"})
-            else:
-                mandatory_search_content = str(captured_search.content)
-                for source_event in source_events:
-                    if source_event.get("kind") == "sources":
-                        yield AgentStreamEvent(
-                            "sources", {"sources": source_event.get("sources", [])}
-                        )
-                yield AgentStreamEvent("tool", {"name": "web_search", "status": "completed"})
-        else:
-            mandatory_search_failure = (
-                "Mình chưa tìm được nguồn web cập nhật để xác minh câu trả lời, "
-                "nên chưa thể đưa ra con số chính xác."
-            )
-            yield AgentStreamEvent("tool", {"name": "web_search", "status": "error"})
-
-    # Let the model decide whether the user is asking about document contents before
-    # running retrieval. Exact inventory and overview requests have deterministic paths.
+    # Let the model choose tools by their capability descriptions before any tool executes.
     if (
         available_tools
-        and not _DOCUMENT_INVENTORY_QUERY.search(message)
-        and not (requires_web_search or requires_research or requires_collaboration)
+        and not (requires_research or requires_collaboration)
     ):
-        available_tools, routed_by_model = await _select_tools_with_model(
+        route_result = await _select_tools_with_model(
             model,
             message,
             available_tools,
             history,
             allow_memory_write=memory_write_requested(message),
+            max_tool_selections=settings.max_tool_calls,
         )
-        route_source = "model" if routed_by_model else "keyword_fallback"
-        if (
-            _DOCUMENT_CORRECTION.search(message)
-            and not _DOCUMENT_CONTENT_REQUEST.search(message)
-        ):
-            available_tools = []
-            route_source = "guardrail"
+        if len(route_result) == 2:  # Backward-compatible test and plugin router adapters.
+            available_tools, routed_by_model = route_result
+            route_plan = ToolRoutePlan(
+                "use_tools" if available_tools else "answer",
+                "Dùng công cụ phù hợp." if available_tools else "Trả lời trực tiếp.",
+                source="model" if routed_by_model else "invalid_plan",
+            )
+        else:
+            available_tools, routed_by_model, route_plan = route_result
+        route_source = route_plan.source
+        if route_plan.needs_clarification:
+            tool_route_clarification = route_plan.clarification_question or (
+                "Bạn có thể nói rõ hơn kết quả mong muốn để mình chọn đúng công cụ không?"
+            )
         yield AgentStreamEvent("route", {
             "tools": [
                 getattr(item, "name", None) or getattr(item, "__name__", "")
                 for item in available_tools
             ],
             "source": route_source,
+            "intent": route_plan.action,
+            "plan": (
+                "Cần làm rõ yêu cầu." if route_plan.needs_clarification else route_plan.plan
+            ),
+            "needs_clarification": route_plan.needs_clarification,
         })
 
     document_evidence: str | None = None
     mandatory_document_failure: str | None = None
-    mandatory_document_response: str | None = None
     try:
         from app.documents import DocumentRepository
         from app.knowledge import search_knowledge_base
 
         document_repository = DocumentRepository(settings.database_path, settings.upload_dir)
-        all_documents = await asyncio.to_thread(document_repository.list_documents)
-        if _DOCUMENT_INVENTORY_QUERY.search(message):
-            total = len(all_documents)
-            indexed_count = sum(
-                item.get("status") == "ready" and item.get("rag_status") == "indexed"
-                for item in all_documents
-            )
-            pending_count = sum(
-                item.get("rag_status") in {"pending", "indexing"} for item in all_documents
-            )
-            error_count = sum(item.get("rag_status") == "error" for item in all_documents)
-            if total == 0:
-                mandatory_document_response = "Hiện chưa có tài liệu nào được tải lên thành công."
-            else:
-                mandatory_document_response = (
-                    f"Hiện có **{total} tài liệu** đã tải lên thành công: "
-                    f"**{indexed_count}** tài liệu đã lập chỉ mục, **{pending_count}** đang xử lý, "
-                    f"**{error_count}** bị lỗi lập chỉ mục."
-                )
-        requested_document_numbers = _requested_document_numbers(message)
+        document_tool_selected = any(
+            getattr(item, "name", None) == "search_knowledge_base"
+            for item in available_tools
+        )
+        all_documents = (
+            await asyncio.to_thread(document_repository.list_documents)
+            if document_tool_selected else []
+        )
+        requested_document_numbers = (
+            _requested_document_numbers(message) if document_tool_selected else []
+        )
         search_document_ids: list[str] | None = None
         if requested_document_numbers:
             invalid_numbers = [
@@ -1250,11 +1201,15 @@ async def stream_conversation_response(
                             "Tài liệu bạn chọn chưa sẵn sàng để tra cứu. Hãy kiểm tra trạng thái "
                             "tài liệu trong danh sách rồi thử lập chỉ mục lại nếu cần."
                         )
-        indexed_documents = await asyncio.to_thread(
-            document_repository.list_documents_by_rag_status, ("indexed",)
+        indexed_documents = (
+            await asyncio.to_thread(
+                document_repository.list_documents_by_rag_status, ("indexed",)
+            ) if document_tool_selected else []
         )
-        pending_documents = await asyncio.to_thread(
-            document_repository.list_documents_by_rag_status, ("pending", "indexing")
+        pending_documents = (
+            await asyncio.to_thread(
+                document_repository.list_documents_by_rag_status, ("pending", "indexing")
+            ) if document_tool_selected else []
         )
         if search_document_ids is not None:
             indexed_documents = [
@@ -1264,21 +1219,12 @@ async def stream_conversation_response(
                 item for item in pending_documents if item["id"] in search_document_ids
             ]
         has_ready_documents = any(item.get("status") == "ready" for item in indexed_documents)
-        document_tool_selected = any(
-            getattr(item, "name", None) == "search_knowledge_base"
-            for item in available_tools
-        )
         should_search_documents = (
             document_tool_selected
-            or bool(_DOCUMENT_CONTENT_REQUEST.search(message))
-            or bool(_DOCUMENT_OVERVIEW_QUERY.search(message))
-        ) and not (
-            _DOCUMENT_CORRECTION.search(message)
-            and not _DOCUMENT_CONTENT_REQUEST.search(message)
+            and tool_route_clarification is None
         )
         if (
             should_search_documents
-            and mandatory_document_response is None
             and mandatory_document_failure is None
             and (has_ready_documents or pending_documents)
         ):
@@ -1435,7 +1381,7 @@ async def stream_conversation_response(
                     yield AgentStreamEvent("tool", {
                         "name": "search_knowledge_base", "status": "completed"
                     })
-                    if _UPLOADED_DOCUMENT_QUERY.search(message):
+                    if document_tool_selected:
                         pending = bool(pending_documents)
                         mandatory_document_failure = (
                             "Tài liệu đang được lập chỉ mục, bạn đợi một chút rồi hỏi lại nhé."
@@ -1449,23 +1395,24 @@ async def stream_conversation_response(
                 yield AgentStreamEvent("tool", {
                     "name": "search_knowledge_base", "status": "error"
                 })
-                if _UPLOADED_DOCUMENT_QUERY.search(message):
+                if document_tool_selected:
                     mandatory_document_failure = (
                         "Mình chưa đọc được chỉ mục tài liệu lúc này. Bạn thử lại sau nhé."
                     )
         elif (
             should_search_documents
-            and mandatory_document_response is None
             and mandatory_document_failure is None
-            and _UPLOADED_DOCUMENT_QUERY.search(message)
         ):
             mandatory_document_failure = (
                 "Mình chưa thấy tài liệu nào đã tải lên sẵn sàng để tra cứu. "
                 "Hãy tải tài liệu lên và đợi lập chỉ mục hoàn tất rồi hỏi lại nhé."
             )
     except Exception:
-        yield AgentStreamEvent("tool", {"name": "search_knowledge_base", "status": "error"})
-        if _UPLOADED_DOCUMENT_QUERY.search(message):
+        if any(
+            getattr(item, "name", None) == "search_knowledge_base"
+            for item in available_tools
+        ):
+            yield AgentStreamEvent("tool", {"name": "search_knowledge_base", "status": "error"})
             mandatory_document_failure = (
                 "Mình chưa tìm kiếm được trong tài liệu đã tải lên. Bạn thử lại sau nhé."
             )
@@ -1528,9 +1475,10 @@ async def stream_conversation_response(
             item for item in available_tools
             if getattr(item, "name", None) != "search_knowledge_base"
         ]
+    middleware.restrict_to_tools(available_tools)
     agent_graph = (
         None
-        if requires_web_search or requires_research or requires_collaboration
+        if requires_research or requires_collaboration
         else create_agent(
             model=model,
             tools=available_tools,
@@ -1576,8 +1524,8 @@ async def stream_conversation_response(
             )
 
         try:
-            if mandatory_document_response:
-                answer = mandatory_document_response
+            if tool_route_clarification:
+                answer = tool_route_clarification
                 yield AgentStreamEvent("token", {"text": answer})
             elif mandatory_document_failure:
                 answer = mandatory_document_failure
@@ -1585,7 +1533,7 @@ async def stream_conversation_response(
             elif mandatory_search_failure:
                 answer = mandatory_search_failure
                 yield AgentStreamEvent("token", {"text": answer})
-            elif requires_web_search or requires_research or requires_collaboration:
+            elif requires_research or requires_collaboration:
                 upstream = model.astream([("system", prompt), *context])
                 async for chunk in upstream:
                     text = _text_from_chunk(chunk)

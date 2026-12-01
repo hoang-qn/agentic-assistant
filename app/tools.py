@@ -59,7 +59,7 @@ def get_agent_tools() -> tuple[AgentTool, ...]:
         from app.browser import browser_fill, browser_observe, browser_open, browser_propose_click
         from app.calculator import calculator, simple_interest
         from app.datetime_tools import datetime_tool
-        from app.documents import read_uploaded_document
+        from app.documents import list_uploaded_documents, read_uploaded_document
         from app.fetch import web_fetch
         from app.integrations import (
             calendar_events,
@@ -86,6 +86,7 @@ def get_agent_tools() -> tuple[AgentTool, ...]:
             web_search,
             web_fetch,
             read_uploaded_document,
+            list_uploaded_documents,
             search_knowledge_base,
             save_user_memory,
             forget_user_memory,

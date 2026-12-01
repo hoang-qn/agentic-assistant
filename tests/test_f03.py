@@ -13,9 +13,10 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr, ValidationError
 
-from app import agent, config, main, search
+from app import agent, config, knowledge, main, search
 from app.agent import AgentStreamEvent
 from app.config import Settings
+from app.documents import DocumentRepository, extract_document
 from app.main import create_app
 from app.search import WebSearchArguments, WebSearchError, search_tavily, web_search
 from app.storage import ConversationStore
@@ -317,8 +318,10 @@ async def test_agent_runs_web_search_numbers_sources_and_streams_citation(
     monkeypatch, tmp_path
 ) -> None:
     model = SearchSelectingModel()
-    async def select_search(_model, _message, tools, _history, *, allow_memory_write):
-        del allow_memory_write
+    async def select_search(
+        _model, _message, tools, _history, *, allow_memory_write, max_tool_selections=5
+    ):
+        del allow_memory_write, max_tool_selections
         return [item for item in tools if item.name == "web_search"], True
 
     monkeypatch.setattr(agent, "_select_tools_with_model", select_search)
@@ -351,6 +354,98 @@ async def test_agent_runs_web_search_numbers_sources_and_streams_citation(
     source_events = [event for event in events if event.event == "sources"]
     assert source_events and len(source_events[0].data["sources"]) == 2
     assert "[1]" in "".join(event.data["text"] for event in events if event.event == "token")
+
+
+@pytest.mark.asyncio
+async def test_current_price_query_does_not_also_search_uploaded_documents(
+    monkeypatch, tmp_path
+) -> None:
+    class DirectAnswerModel(BaseChatModel):
+        def __init__(self) -> None:
+            super().__init__()
+            self._responses = [
+                AIMessage(
+                    content="",
+                    tool_calls=[{
+                        "name": "web_search",
+                        "args": {"query": "giá vàng hôm nay"},
+                        "id": "price-search-call",
+                        "type": "tool_call",
+                    }],
+                ),
+                AIMessage(content="Chưa có nguồn web phù hợp."),
+            ]
+
+        @property
+        def _llm_type(self) -> str:
+            return "f03-direct-answer-test-model"
+
+        @property
+        def _identifying_params(self) -> dict[str, Any]:
+            return {}
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
+            del messages, stop, run_manager, kwargs
+            return ChatResult(generations=[ChatGeneration(message=self._responses.pop(0))])
+
+        def bind_tools(self, tools, **kwargs):
+            del tools, kwargs
+            return self
+
+    class RecordingKnowledgeSearch:
+        name = "search_knowledge_base"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def ainvoke(self, _arguments):
+            self.calls += 1
+            return json.dumps({"ok": True, "results": [], "sources": []})
+
+    database_path = str(tmp_path / "data" / "app.db")
+    upload_dir = str(tmp_path / "uploads")
+    document_store = DocumentRepository(database_path, upload_dir)
+    sample = extract_document("handbook.txt", b"Sample handbook text", "text/plain")
+    stored = document_store.save_document(sample, b"Sample handbook text")
+    document_store.set_rag_status(stored["id"], "indexed")
+
+    knowledge_search = RecordingKnowledgeSearch()
+    monkeypatch.setattr(agent, "build_chat_model", lambda *_args: DirectAnswerModel())
+    async def failed_search(*_args, **_kwargs):
+        raise search.WebSearchError("search_failed", "Search unavailable")
+
+    async def select_search(_model, _message, tools, _history, *, allow_memory_write,
+                            max_tool_selections=5):
+        del allow_memory_write, max_tool_selections
+        return [item for item in tools if item.name == "web_search"], True
+
+    monkeypatch.setattr(search, "search_tavily", failed_search)
+    monkeypatch.setattr(agent, "_select_tools_with_model", select_search)
+    monkeypatch.setattr(knowledge, "search_knowledge_base", knowledge_search)
+    monkeypatch.setattr(
+        agent, "get_agent_tools", lambda: [search.web_search, knowledge.search_knowledge_base]
+    )
+    settings = Settings(
+        openai_api_key="test-key",
+        tavily_api_key="test-key",
+        database_path=database_path,
+        upload_dir=upload_dir,
+    )
+    events = [event async for event in agent.stream_conversation_response(
+        "giá vàng hôm nay là bao nhiêu",
+        settings,
+        "cloud",
+        thread_id="f03-live-price-no-rag",
+        database_path=database_path,
+        history=[],
+        user_message_id="f03-live-price-user",
+        assistant_message_id="f03-live-price-assistant",
+    )]
+
+    tool_events = [event.data for event in events if event.event == "tool"]
+    assert [event["name"] for event in tool_events] == ["web_search", "web_search"]
+    assert [event["status"] for event in tool_events] == ["started", "error"]
+    assert knowledge_search.calls == 0
 
 
 def test_chat_stream_sends_and_persists_sources_for_history(tmp_path, monkeypatch) -> None:

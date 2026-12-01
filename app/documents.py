@@ -612,3 +612,28 @@ async def read_uploaded_document(
             "error": {"code": "document_read_failed", "message": "The document could not be read."},
         }
     return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+
+
+@tool
+async def list_uploaded_documents() -> str:
+    """List the current user's uploaded files with their display number and indexing status."""
+
+    from app.config import get_settings
+
+    settings = get_settings()
+    repository = DocumentRepository(settings.database_path, settings.upload_dir)
+    documents = await asyncio.to_thread(repository.list_documents)
+    result = {
+        "ok": True,
+        "count": len(documents),
+        "documents": [
+            {
+                "document_number": index,
+                "filename": item.get("filename", ""),
+                "status": item.get("status", ""),
+                "indexing_status": item.get("rag_status", ""),
+            }
+            for index, item in enumerate(documents, start=1)
+        ],
+    }
+    return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
