@@ -23,6 +23,7 @@
         --accent-soft: #e8f4ef;
         --danger: #ad443d;
         --shadow: 0 18px 60px rgb(31 47 68 / 8%);
+        --sidebar-default-width: 245px;
         font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
           sans-serif;
       }
@@ -50,7 +51,7 @@
 
       .shell {
         display: grid;
-        grid-template-columns: 245px minmax(0, 1fr);
+        grid-template-columns: var(--sidebar-width, var(--sidebar-default-width)) minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr) auto;
         width: min(100%, 1280px);
         height: 100vh;
@@ -63,6 +64,7 @@
       }
 
       .sidebar {
+        position: relative;
         grid-column: 1;
         grid-row: 1 / 4;
         display: flex;
@@ -73,6 +75,54 @@
         border-right: 1px solid rgb(218 226 235 / 75%);
         overflow: hidden;
       }
+
+      .sidebar-tools {
+        display: flex;
+        min-height: 30px;
+        align-items: center;
+        justify-content: flex-end;
+      }
+
+      .sidebar-collapse-button {
+        display: grid;
+        width: 30px;
+        height: 30px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        color: var(--ink-soft);
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .sidebar-collapse-button:hover { border-color: var(--line); background: white; }
+      .sidebar-collapse-button svg { width: 18px; height: 18px; transition: transform 160ms ease; }
+      .sidebar-resize-handle {
+        position: absolute;
+        z-index: 2;
+        top: 0;
+        right: 0;
+        width: 12px;
+        height: 100%;
+        border: 0;
+        background: transparent;
+        cursor: col-resize;
+        touch-action: none;
+      }
+      .sidebar-resize-handle::after {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 2px;
+        height: 100%;
+        background: transparent;
+        content: "";
+      }
+      .sidebar-resize-handle:hover::after,
+      .sidebar-resize-handle:focus-visible::after,
+      .sidebar-resizing .sidebar-resize-handle::after { background: rgb(38 115 95 / 42%); }
+      .sidebar-resizing, .sidebar-resizing * { cursor: col-resize !important; user-select: none !important; }
 
       .new-chat-button {
         display: flex;
@@ -692,6 +742,18 @@
       .attach-button svg { width: 18px; height: 18px; }
       .document-status { width: min(100%, 760px); margin: 5px auto 0; color: #758295; font-size: 12px; }
       .document-status:empty { display: none; }
+      .composer-feedback {
+        width: min(100%, 760px);
+        margin: 6px auto 0;
+        padding: 9px 12px;
+        border: 1px solid #f1d9d6;
+        border-radius: 9px;
+        color: var(--danger);
+        background: #fff8f7;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .composer-feedback[hidden] { display: none; }
 
       .model-controls {
         display: flex;
@@ -817,6 +879,7 @@
           visibility: hidden;
           transition: transform 200ms ease, visibility 200ms ease;
         }
+        .sidebar-tools, .sidebar-resize-handle { display: none; }
         .sidebar.is-open {
           transform: translateX(0);
           visibility: visible;
@@ -881,6 +944,20 @@
         .provider-hint, .composer-hint { display: none; }
       }
 
+      @media (min-width: 601px) {
+        .shell.is-sidebar-collapsed {
+          grid-template-columns: 58px minmax(0, 1fr);
+        }
+        .shell.is-sidebar-collapsed .sidebar {
+          align-items: center;
+          padding: 20px 6px 16px;
+        }
+        .shell.is-sidebar-collapsed .sidebar-tools { width: 100%; justify-content: center; }
+        .shell.is-sidebar-collapsed .sidebar-collapse-button svg { transform: rotate(180deg); }
+        .shell.is-sidebar-collapsed .sidebar > :not(.sidebar-tools) { display: none; }
+        .shell.is-sidebar-collapsed .sidebar-resize-handle { display: none; }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; }
       }
@@ -889,6 +966,15 @@
   <body>
     <div class="shell">
       <aside id="sidebar" class="sidebar" aria-label="Lịch sử hội thoại">
+        <div class="sidebar-tools">
+          <button id="sidebar-collapse-button" class="sidebar-collapse-button" type="button" aria-label="Thu gọn thanh bên" aria-expanded="true" title="Thu gọn thanh bên">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.6" />
+              <path d="M9 5v14m6-10-3 3 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+        <button id="sidebar-resize-handle" class="sidebar-resize-handle" type="button" role="separator" aria-orientation="vertical" aria-label="Điều chỉnh chiều rộng thanh bên" aria-valuemin="180" aria-valuemax="460" aria-valuenow="245" tabindex="0"></button>
         <button id="new-chat-button" class="new-chat-button" type="button">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -1001,6 +1087,7 @@
           </div>
         </form>
         <p id="document-status" class="document-status" role="status" aria-live="polite"></p>
+        <p id="composer-feedback" class="composer-feedback" role="alert" hidden></p>
         <p id="provider-hint" class="provider-hint"></p>
         <p class="composer-hint">Enter để gửi · Shift + Enter để xuống dòng</p>
         <p id="status-message" class="sr-only" role="status" aria-live="polite"></p>
@@ -1164,7 +1251,10 @@
       const sendButton = document.querySelector("#send-button");
       const sendIcon = document.querySelector("#send-icon");
       const stopIcon = document.querySelector("#stop-icon");
+      const shell = document.querySelector(".shell");
       const sidebar = document.querySelector("#sidebar");
+      const sidebarCollapseButton = document.querySelector("#sidebar-collapse-button");
+      const sidebarResizeHandle = document.querySelector("#sidebar-resize-handle");
       const mobileMenuButton = document.querySelector("#mobile-menu-button");
       const sidebarBackdrop = document.querySelector("#sidebar-backdrop");
       const mobileSidebarMedia = window.matchMedia("(max-width: 600px)");
@@ -1177,6 +1267,7 @@
       const composer = document.querySelector("#chat-form");
       const documentList = document.querySelector("#document-list");
       const documentStatus = document.querySelector("#document-status");
+      const composerFeedback = document.querySelector("#composer-feedback");
       const documentDialog = document.querySelector("#document-dialog");
       const documentDialogTitle = document.querySelector("#document-dialog-title");
       const documentDialogMeta = document.querySelector("#document-dialog-meta");
@@ -1209,6 +1300,100 @@
       let currentRole = "guest";
       const temporaryConversationStorageKey = "agentic-assistant.temporary-conversation-ids";
       const geminiModelStorageKey = "agentic-assistant.gemini-model";
+      const sidebarWidthStorageKey = "agentic-assistant.sidebar-width";
+      const sidebarCollapsedStorageKey = "agentic-assistant.sidebar-collapsed";
+
+      function sidebarWidthBounds() {
+        return { min: 180, max: Math.max(180, Math.min(460, Math.floor(window.innerWidth * 0.45))) };
+      }
+
+      function setSidebarWidth(width, persist = true) {
+        const bounds = sidebarWidthBounds();
+        const nextWidth = Math.min(bounds.max, Math.max(bounds.min, Math.round(width)));
+        shell.style.setProperty("--sidebar-width", `${nextWidth}px`);
+        sidebarResizeHandle.setAttribute("aria-valuemin", String(bounds.min));
+        sidebarResizeHandle.setAttribute("aria-valuemax", String(bounds.max));
+        sidebarResizeHandle.setAttribute("aria-valuenow", String(nextWidth));
+        if (persist) {
+          try { localStorage.setItem(sidebarWidthStorageKey, String(nextWidth)); } catch (_) {}
+        }
+        return nextWidth;
+      }
+
+      function setSidebarCollapsed(collapsed, persist = true) {
+        shell.classList.toggle("is-sidebar-collapsed", collapsed);
+        const label = collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên";
+        sidebarCollapseButton.setAttribute("aria-label", label);
+        sidebarCollapseButton.setAttribute("title", label);
+        sidebarCollapseButton.setAttribute("aria-expanded", String(!collapsed));
+        sidebarResizeHandle.tabIndex = collapsed ? -1 : 0;
+        if (persist) {
+          try { localStorage.setItem(sidebarCollapsedStorageKey, String(collapsed)); } catch (_) {}
+        }
+      }
+
+      let savedSidebarWidth = 245;
+      let savedSidebarCollapsed = false;
+      try {
+        const parsedWidth = Number(localStorage.getItem(sidebarWidthStorageKey));
+        if (Number.isFinite(parsedWidth) && parsedWidth > 0) savedSidebarWidth = parsedWidth;
+        savedSidebarCollapsed = localStorage.getItem(sidebarCollapsedStorageKey) === "true";
+      } catch (_) {}
+      setSidebarWidth(savedSidebarWidth, false);
+      setSidebarCollapsed(savedSidebarCollapsed, false);
+
+      sidebarCollapseButton.addEventListener("click", () => {
+        setSidebarCollapsed(!shell.classList.contains("is-sidebar-collapsed"));
+      });
+
+      let isResizingSidebar = false;
+      let sidebarResizePointerId = null;
+      sidebarResizeHandle.addEventListener("pointerdown", (event) => {
+        if (mobileSidebarMedia.matches || event.button !== 0) return;
+        event.preventDefault();
+        isResizingSidebar = true;
+        sidebarResizePointerId = event.pointerId;
+        sidebarResizeHandle.setPointerCapture(event.pointerId);
+        document.body.classList.add("sidebar-resizing");
+      });
+      sidebarResizeHandle.addEventListener("pointermove", (event) => {
+        if (!isResizingSidebar || event.pointerId !== sidebarResizePointerId) return;
+        const shellStyle = getComputedStyle(shell);
+        const leftInset = Number.parseFloat(shellStyle.paddingLeft) || 0;
+        setSidebarWidth(event.clientX - shell.getBoundingClientRect().left - leftInset, false);
+      });
+      const finishSidebarResize = (event) => {
+        if (!isResizingSidebar || event.pointerId !== sidebarResizePointerId) return;
+        isResizingSidebar = false;
+        sidebarResizePointerId = null;
+        document.body.classList.remove("sidebar-resizing");
+        if (sidebarResizeHandle.hasPointerCapture(event.pointerId)) {
+          sidebarResizeHandle.releasePointerCapture(event.pointerId);
+        }
+        const width = Number.parseFloat(getComputedStyle(shell).getPropertyValue("--sidebar-width"));
+        setSidebarWidth(width);
+      };
+      sidebarResizeHandle.addEventListener("pointerup", finishSidebarResize);
+      sidebarResizeHandle.addEventListener("pointercancel", finishSidebarResize);
+      sidebarResizeHandle.addEventListener("dblclick", () => setSidebarWidth(245));
+      sidebarResizeHandle.addEventListener("keydown", (event) => {
+        const currentWidth = Number.parseFloat(getComputedStyle(shell).getPropertyValue("--sidebar-width"));
+        const { min, max } = sidebarWidthBounds();
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          setSidebarWidth(currentWidth + (event.key === "ArrowRight" ? 16 : -16));
+        } else if (event.key === "Home") {
+          event.preventDefault();
+          setSidebarWidth(min);
+        } else if (event.key === "End") {
+          event.preventDefault();
+          setSidebarWidth(max);
+        }
+      });
+      window.addEventListener("resize", () => {
+        const currentWidth = Number.parseFloat(getComputedStyle(shell).getPropertyValue("--sidebar-width"));
+        setSidebarWidth(currentWidth);
+      });
 
       function setMobileSidebarOpen(open) {
         const isOpen = mobileSidebarMedia.matches && open;
@@ -1287,6 +1472,16 @@
         else if (statusMessage.textContent === "Đang tạo câu trả lời") statusMessage.textContent = "";
       }
 
+      function showComposerFeedback(message) {
+        composerFeedback.textContent = message || "Không thể gửi tin nhắn.";
+        composerFeedback.hidden = false;
+      }
+
+      function clearComposerFeedback() {
+        composerFeedback.textContent = "";
+        composerFeedback.hidden = true;
+      }
+
       function updateSendButton() {
         sendButton.disabled = !isSending && (!appReady || !input.value.trim());
       }
@@ -1328,7 +1523,6 @@
         providerSelect.disabled = true;
         geminiModelSelect.disabled = false;
         document.querySelector(".memory-panel").style.display = "none";
-        document.querySelector(".brand-note").textContent = "Bản demo công khai";
         updateDemoNotice(currentRole);
         updateProviderHint();
       }
@@ -2161,6 +2355,7 @@
           if (!appReady) {
             document.querySelector("#connection-state").classList.add("is-error");
             document.querySelector("#connection-label").textContent = "Không kết nối được";
+            showComposerFeedback(error.message || "Không kết nối được với ứng dụng. Hãy tải lại trang.");
           }
           conversationList.replaceChildren();
           const unavailable = document.createElement("p");
@@ -2194,9 +2389,10 @@
         const message = text.trim();
         if (!message || isSending) return;
         if (!appReady) {
-          statusMessage.textContent = "Ứng dụng đang kết nối. Nội dung đã soạn vẫn được giữ lại.";
+          showComposerFeedback("Ứng dụng chưa kết nối xong. Hãy đợi trạng thái sẵn sàng rồi gửi lại; nội dung vẫn được giữ.");
           return;
         }
+        clearComposerFeedback();
 
         if (!currentConversationId) {
           try {
@@ -2209,6 +2405,7 @@
             await refreshConversationList();
           } catch (error) {
             statusMessage.textContent = error.message || "Không tạo được cuộc trò chuyện.";
+            showComposerFeedback(error.message || "Không tạo được cuộc trò chuyện.");
             return;
           }
         }
@@ -2357,6 +2554,7 @@
         input.style.height = "auto";
         input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
         updateSendButton();
+        if (appReady) clearComposerFeedback();
       });
 
       input.addEventListener("keydown", (event) => {
