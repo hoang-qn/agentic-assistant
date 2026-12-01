@@ -381,7 +381,7 @@ def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
     truncated = truncated or truncated_by_ocr_limit
     if not any(page["text"] for page in pages):
         raise DocumentProcessingError(
-            "pdf_no_text", "Không nhận dạng được chữ trong PDF. Hãy thử bản rõ nét hơn."
+            "pdf_no_text", "OCR không nhận dạng được chữ trong PDF. Hãy thử bản rõ nét hơn."
         )
     return pages, page_count, truncated, ocr_pages > 0
 
