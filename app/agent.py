@@ -50,6 +50,10 @@ failed.
 Use list_uploaded_documents only for inventory questions (which files exist, their numbers,
 or indexing status). A filename or listing result is not evidence of document contents. For
 questions about what a document says, search or read its text before answering.
+When the user asks what you can do, explain your own enabled capabilities from the session
+capability list below. That is a question about the assistant, not about uploaded documents.
+Do not search the knowledge base just to describe yourself. Distinguish available features
+from integrations that still require configuration or a connected account.
 
 After retrieving web sources, answer the user's question directly with a concise synthesis; do not
 respond with only links, titles, or copied snippets. For current prices and other changing numeric
@@ -301,17 +305,14 @@ async def _select_tools_with_model(
             schema_fields = schema.model_json_schema().get("properties", {})
         except (AttributeError, TypeError, ValueError):
             schema_fields = {}
-        parameters = {
-            key: {
-                "type": value.get("type"),
-                "description": str(value.get("description", ""))[:120],
-            }
-            for key, value in schema_fields.items()
+        parameters = [
+            {"name": key, "description": str(value.get("description", ""))[:80]}
+            for key, value in list(schema_fields.items())[:6]
             if isinstance(value, dict)
-        }
+        ]
         catalog.append({
             "name": name,
-            "description": " ".join(str(description).split())[:500],
+            "description": " ".join(str(description).split())[:260],
             "parameters": parameters,
         })
     router_messages = [
@@ -327,6 +328,11 @@ async def _select_tools_with_model(
             "Use list_uploaded_documents only for questions asking which files exist, their "
             "numbers, or indexing status. For file contents, choose search_knowledge_base or "
             "read_uploaded_document; never infer contents from a filename. "
+            "Distinguish questions about the assistant's own capabilities from questions "
+            "about the contents of uploaded files or the demo knowledge collection. The "
+            "assistant can describe its enabled tools directly; a question like 'What can "
+            "you do?' does not require document retrieval. A question asking what an "
+            "uploaded file says does require document evidence. "
             "A correction, mention, or feedback about an earlier answer does not by itself ask "
             "for a new lookup. Select no tools for ordinary conversation. Select only the tools "
             "needed for the next step; multiple tools are allowed when the task depends on them. "
@@ -390,6 +396,24 @@ async def _select_tools_with_model(
             )
         if action == "answer":
             return [], True, ToolRoutePlan("answer", plan or "Trả lời trực tiếp.")
+        reviewed_names = await _review_retrieval_route(
+            model, message, history, catalog, names, max_tool_selections
+        )
+        if reviewed_names is not None and reviewed_names != names:
+            names = reviewed_names
+            # The reviewer may replace the first model's tool with another registered tool.
+            selected = [
+                item for item in candidates
+                if (getattr(item, "name", None) or getattr(item, "__name__", ""))
+                in set(names)
+            ]
+            if not names:
+                return [], True, ToolRoutePlan(
+                    "answer", "Trả lời trực tiếp.", source="route_reviewed",
+                )
+            return selected, True, ToolRoutePlan(
+                "use_tools", "Tra cứu bằng công cụ phù hợp.", source="route_reviewed",
+            )
         return selected, True, ToolRoutePlan("use_tools", plan or "Dùng công cụ phù hợp.")
     except Exception as error:
         log_event(
@@ -407,6 +431,80 @@ async def _select_tools_with_model(
             "Để trợ lý xử lý yêu cầu và chọn công cụ nếu cần.",
             source="router_fallback",
         )
+
+
+async def _review_retrieval_route(
+    model: Any,
+    message: str,
+    history: list[dict[str, Any]],
+    catalog: list[dict[str, Any]],
+    selected_names: list[str],
+    max_tool_selections: int,
+) -> list[str] | None:
+    """Review evidence-source choices without imposing keyword routing rules."""
+
+    evidence_tool_names = {
+        "web_search", "web_fetch", "search_knowledge_base",
+        "read_uploaded_document", "list_uploaded_documents",
+        "weather_lookup", "currency_convert",
+    }
+    selected_evidence = [name for name in selected_names if name in evidence_tool_names]
+    if not selected_evidence:
+        return None
+    other_names = [name for name in selected_names if name not in evidence_tool_names]
+    evidence_catalog = [
+        {"name": entry["name"], "description": entry["description"][:220]}
+        for entry in catalog if entry["name"] in evidence_tool_names
+    ]
+
+    recent_turns = [
+        f"{row.get('role', 'user')}: {str(row.get('content', ''))[:350]}"
+        for row in history[-4:]
+        if row.get("status") == "complete"
+    ]
+    try:
+        response = await model.bind(max_tokens=120, temperature=0).ainvoke([
+            (
+                "system",
+                "Independently check whether the proposed retrieval tools can answer the "
+                "latest user's goal. Decide from meaning and context, not keywords. The "
+                "assistant's own capabilities and ordinary conversation need no retrieval. "
+                "Current public facts need fresh external data; uploaded-file contents and "
+                "the demo collection need document evidence; file inventory needs the list "
+                "tool. A comparison may need both sources. Review only evidence-gathering "
+                "tools; non-evidence tools from the first plan will be preserved separately. "
+                "Select only available evidence tool names, or an empty list if none is "
+                "needed. "
+                "Use earlier turns only to resolve references. Return JSON only with the "
+                'shape {"tools":["exact_tool_name"]}. Never provide reasoning.',
+            ),
+            (
+                "human",
+                f"Recent conversation:\n{chr(10).join(recent_turns) or '(none)'}\n\n"
+                f"Latest user message:\n{message}\n\nProposed tools: "
+                f"{json.dumps(selected_evidence, ensure_ascii=False)}\n\n"
+                "Available evidence tools: "
+                f"{json.dumps(evidence_catalog, ensure_ascii=False, separators=(',', ':'))}"
+                "\n\nSelect at most "
+                f"{max_tool_selections - len(other_names)} evidence tools.",
+            ),
+        ])
+        verdict = json.loads(_message_text(response).strip())
+        names = verdict.get("tools") if isinstance(verdict, dict) else None
+        valid_names = {entry["name"] for entry in evidence_catalog}
+        if (
+            isinstance(names, list)
+            and len(names) <= max_tool_selections - len(other_names)
+            and len(names) == len(set(names))
+            and all(isinstance(name, str) and name in valid_names for name in names)
+        ):
+            return [*other_names, *names]
+    except Exception as error:
+        log_event(
+            logger, logging.WARNING, "agent.retrieval_route_review",
+            status="fallback", error_type=type(error).__name__,
+        )
+    return None
 
 
 def memory_write_requested(message: str) -> bool:
@@ -1626,10 +1724,21 @@ async def stream_conversation_response(
     prompt = SYSTEM_PROMPT
     if settings.demo_mode:
         prompt += (
-            "\n\nThis is a public demo. You can chat, calculate, work with dates, and search "
-            "the public web and the preloaded sample documents. Personal memory, new uploads, "
-            "browser actions, MCP, email, calendar, "
-            "tasks, and notifications are unavailable. Do not claim these are active."
+            "\n\nSession capabilities: This is a public demo. You can chat with conversation "
+            "context, calculate, work with dates, search the public web, upload supported "
+            "documents and images, use OCR where available, and answer questions from "
+            "uploaded files or the preloaded demo knowledge collection with citations. "
+            "Weather and currency lookup are also available. Guest and signed-in usage "
+            "limits apply. Personal memory, browser actions, MCP, email, calendar, tasks, "
+            "and notifications are unavailable. Do not claim these are active."
+        )
+    else:
+        prompt += (
+            "\n\nSession capabilities: You can chat, upload and ask questions about documents, "
+            "and use these registered tools when applicable: "
+            + ", ".join(tool.name for tool in get_agent_tools())
+            + ". External integrations require their own configuration or connection; "
+            "do not claim one is connected unless verified."
         )
     if selected_skill is not None:
         prompt += (
