@@ -25,8 +25,11 @@ from typing import Any
 from docx import Document as DocxDocument
 from langchain_core.tools import tool
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pillow_heif import register_heif_opener
 from pydantic import BaseModel, ConfigDict, Field
 from pypdf import PdfReader
+
+register_heif_opener(thumbnails=False)
 
 MAX_PDF_PAGES = 500
 MAX_EXTRACTED_CHARS = 200_000
@@ -45,12 +48,12 @@ _PADDLE_OCR = None
 _PADDLE_OCR_LOCK = threading.Lock()
 ALLOWED_EXTENSIONS = {
     ".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg", ".webp",
-    ".tif", ".tiff", ".bmp",
+    ".tif", ".tiff", ".bmp", ".heic", ".heif",
 }
 DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _STORAGE_NAME = re.compile(
-    r"^[0-9a-f]{32}\.(?:pdf|docx|txt|md|png|jpe?g|webp|tiff?|bmp)$"
+    r"^[0-9a-f]{32}\.(?:pdf|docx|txt|md|png|jpe?g|webp|tiff?|bmp|heic|heif)$"
 )
 _DOCUMENT_ACCESS_SCOPE: ContextVar[frozenset[str] | None] = ContextVar(
     "document_access_scope", default=None
@@ -107,7 +110,8 @@ def sanitize_filename(filename: str | None) -> str:
     if not leaf or Path(leaf).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise DocumentProcessingError(
             "unsupported_file_type",
-            "Chỉ hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG, JPG, WEBP, TIFF hoặc BMP.",
+            "Chỉ hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG, JPG, WEBP, TIFF, BMP, "
+            "HEIC hoặc HEIF.",
         )
     return leaf
 
@@ -125,6 +129,8 @@ def _media_type_for_extension(extension: str) -> str:
         ".tif": "image/tiff",
         ".tiff": "image/tiff",
         ".bmp": "image/bmp",
+        ".heic": "image/heic",
+        ".heif": "image/heif",
     }[extension]
 
 
@@ -144,6 +150,8 @@ def _validate_declared_media_type(extension: str, declared: str | None) -> None:
         ".tif": {"image/tiff"},
         ".tiff": {"image/tiff"},
         ".bmp": {"image/bmp"},
+        ".heic": {"image/heic", "image/heif"},
+        ".heif": {"image/heif", "image/heic"},
     }[extension]
     if media_type not in accepted:
         raise DocumentProcessingError(
@@ -456,7 +464,8 @@ def _extract_image(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise DocumentProcessingError(
             "image_parse_failed",
-            "Không đọc được ảnh. Hãy tải PNG, JPG, WEBP, TIFF hoặc BMP hợp lệ.",
+            "Không đọc được ảnh. Hãy tải PNG, JPG, WEBP, TIFF, BMP, HEIC hoặc HEIF "
+            "hợp lệ.",
         ) from error
     except Image.DecompressionBombWarning as error:
         raise DocumentProcessingError(
@@ -582,7 +591,9 @@ def extract_document(
     ocr_used = False
     if extension == ".pdf":
         pages, page_count, truncated, ocr_used = _extract_pdf(data)
-    elif extension in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}:
+    elif extension in {
+        ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".heic", ".heif"
+    }:
         pages, page_count, truncated, ocr_used = _extract_image(data)
     elif extension == ".docx":
         pages, page_count, truncated = _extract_docx(data)

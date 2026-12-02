@@ -10,7 +10,7 @@ tách theo trình duyệt khách hoặc tài khoản đăng nhập; tài liệu 
 bị xóa khi instance khởi động lại hoặc deploy revision mới, vì vậy không tải tài liệu nhạy
 cảm hoặc cần lưu lâu dài. Ghi nhớ, MCP và các hành động vẫn tắt trong demo.
 
-Tài liệu hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG/JPG/WEBP/TIFF/BMP. PDF có text được trích xuất
+Tài liệu hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG/JPG/WEBP/TIFF/BMP/HEIC/HEIF. PDF có text được trích xuất
 trực tiếp; trang scan và ảnh được OCR bằng PaddleOCR PP-OCRv6 tiny tiếng Việt trên CPU, với
 Tesseract tiếng Việt/Anh làm fallback. Không cần GPU hoặc API key. `OCR_ENGINE=auto` (mặc định)
 ưu tiên PaddleOCR, `OCR_ENGINE=paddle` bắt buộc PaddleOCR, còn `OCR_ENGINE=tesseract` chỉ dùng
