@@ -43,6 +43,14 @@ from app.documents import (
     sanitize_filename,
     set_document_access_scope,
 )
+from app.gemini_media import (
+    MAX_DIRECT_ATTACHMENTS,
+    MAX_DIRECT_IMAGE_BYTES,
+    MAX_DIRECT_MEDIA_BYTES,
+    GeminiMediaError,
+    answer_from_media,
+    can_read_directly,
+)
 from app.mcp_integration import discover_tools, load_mcp_servers
 from app.memory import MemoryPayload, MemoryRepository, SensitiveMemoryError
 from app.observability import log_event, reset_request_id, set_request_id
@@ -64,6 +72,7 @@ class ChatRequest(BaseModel):
     model: str | None = Field(default=None, min_length=1, max_length=120)
     conversation_id: str | None = Field(default=None, min_length=1, max_length=64)
     retry_last: bool = False
+    document_ids: list[str] = Field(default_factory=list, max_length=5)
 
     @field_validator("message")
     @classmethod
@@ -71,6 +80,15 @@ class ChatRequest(BaseModel):
         if not value.strip():
             raise ValueError("Message must contain at least one non-whitespace character.")
         return value
+
+    @field_validator("document_ids")
+    @classmethod
+    def validate_document_ids(cls, values: list[str]) -> list[str]:
+        if len(values) != len(set(values)) or any(
+            not re.fullmatch(r"[a-f0-9]{32}", value) for value in values
+        ):
+            raise ValueError("Danh sách tệp đính kèm không hợp lệ.")
+        return values
 
 
 class CreateConversationRequest(BaseModel):
@@ -170,6 +188,8 @@ def public_error(error: Exception, provider: str = "cloud") -> tuple[str, str]:
             "missing_gemini_api_key",
             "Hãy thêm GEMINI_API_KEY vào file .env rồi khởi động lại ứng dụng.",
         )
+    if isinstance(error, GeminiMediaError):
+        return "gemini_media_error", str(error)
     if isinstance(error, MissingAPIKeyError):
         return (
             "missing_api_key",
@@ -248,6 +268,34 @@ def index_document_in_background(
             "error",
             error="Không thể lập chỉ mục. Hãy thử lại hoặc kiểm tra cấu hình model embedding.",
         )
+
+
+def process_visual_document_in_background(
+    document_store: DocumentRepository,
+    rag_index: RagIndex,
+    document_id: str,
+) -> None:
+    """Run OCR after a small visual file is saved, then add it to the RAG index."""
+
+    document = document_store.get_document(document_id, include_pages=False)
+    path = document_store.get_storage_path(document_id)
+    if document is None or path is None or not path.is_file():
+        return
+    try:
+        extracted = extract_document(document["filename"], path.read_bytes())
+        if not document_store.update_document_extraction(document_id, extracted):
+            return
+    except DocumentProcessingError as error:
+        logger.warning("OCR failed for uploaded document %s: %s", document_id, error.code)
+        document_store.set_rag_status(document_id, "error", error=str(error))
+        return
+    except Exception:
+        logger.exception("OCR processing failed for uploaded document %s", document_id)
+        document_store.set_rag_status(
+            document_id, "error", error="Không thể xử lý OCR cho tài liệu này."
+        )
+        return
+    index_document_in_background(document_store, rag_index, document_id)
 
 
 def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None = None) -> FastAPI:
@@ -795,18 +843,29 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                         ),
                     )
                 contents.extend(chunk)
+            extension = Path(filename).suffix.lower()
+            is_image = extension in {
+                ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".heic", ".heif"
+            }
+            defer_ocr = (
+                (extension == ".pdf" and len(contents) <= MAX_DIRECT_MEDIA_BYTES)
+                or (is_image and len(contents) <= MAX_DIRECT_IMAGE_BYTES)
+            )
             extracted = await asyncio.to_thread(
                 extract_document,
                 filename,
                 bytes(contents),
                 file.content_type,
+                run_ocr=not defer_ocr,
             )
             stored = await asyncio.to_thread(
                 document_store.save_document, extracted, bytes(contents), owner_id=owner_id
             )
-            background_tasks.add_task(
-                index_document_in_background, document_store, document_index, stored["id"]
+            processor = (
+                process_visual_document_in_background
+                if defer_ocr else index_document_in_background
             )
+            background_tasks.add_task(processor, document_store, document_index, stored["id"])
             return stored
         except DocumentProcessingError as error:
             raise HTTPException(status_code=error.status_code, detail=str(error)) from error
@@ -1002,6 +1061,45 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             }
             if selected_model not in allowed_models:
                 raise HTTPException(status_code=422, detail="Model Gemini không được hỗ trợ.")
+        attached_documents: list[dict[str, Any]] = []
+        direct_media_documents: list[dict[str, Any]] = []
+        if payload.document_ids:
+            owner_id = demo_owner(request) if demo_store else None
+            for document_id in payload.document_ids:
+                document = (
+                    await asyncio.to_thread(
+                        document_store.get_document_for_owner,
+                        document_id,
+                        owner_id,
+                        include_pages=False,
+                    )
+                    if demo_store
+                    else await asyncio.to_thread(
+                        document_store.get_document, document_id, include_pages=False
+                    )
+                )
+                if document is None:
+                    raise HTTPException(status_code=404, detail="Không tìm thấy tệp đính kèm.")
+                attached_documents.append(document)
+            candidate_documents = [
+                item for item in attached_documents
+                if can_read_directly(item)
+            ]
+            if (
+                payload.provider == "gemini"
+                and len(candidate_documents) == len(attached_documents)
+                and len(candidate_documents) <= MAX_DIRECT_ATTACHMENTS
+                and sum(int(item.get("size_bytes") or 0) for item in candidate_documents)
+                <= MAX_DIRECT_MEDIA_BYTES
+            ):
+                for item in candidate_documents:
+                    path = await asyncio.to_thread(document_store.get_storage_path, item["id"])
+                    if path is None or not path.is_file():
+                        raise HTTPException(
+                            status_code=404, detail="Không tìm thấy nội dung tệp đính kèm."
+                        )
+                    item["path"] = path
+                direct_media_documents = candidate_documents
         if demo_store and payload.conversation_id:
             require_demo_owner(request, payload.conversation_id)
         conversation = (
@@ -1081,6 +1179,49 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 },
             )
             try:
+                if direct_media_documents:
+                    yield encode_sse("route", {
+                        "tools": [],
+                        "plan": "Gemini đọc trực tiếp tệp đính kèm",
+                        "source": "attachment",
+                    })
+                    yield encode_sse("tool", {
+                        "name": "Gemini đọc tệp đính kèm", "status": "started"
+                    })
+                    api_key = (
+                        app_settings.gemini_api_key.get_secret_value()
+                        if app_settings.gemini_api_key else ""
+                    )
+                    if not api_key:
+                        raise MissingGeminiAPIKeyError()
+                    answer = await answer_from_media(
+                        api_key=api_key,
+                        model=selected_model or app_settings.gemini_model,
+                        question=payload.message,
+                        documents=direct_media_documents,
+                        timeout_seconds=app_settings.llm_timeout_seconds,
+                    )
+                    sources = [{
+                        "title": item["filename"],
+                        "url": f"/api/files/{item['id']}",
+                        "document_id": item["id"],
+                        "attachment": True,
+                        "snippet": "Đọc trực tiếp bởi Gemini",
+                    } for item in direct_media_documents]
+                    yield encode_sse("tool", {
+                        "name": "Gemini đọc tệp đính kèm", "status": "completed"
+                    })
+                    yield encode_sse("token", {"text": answer})
+                    yield encode_sse("sources", {"sources": sources})
+                    await conversation_store.finish_message(
+                        assistant_message_id,
+                        conversation["id"],
+                        answer,
+                        "complete",
+                        sources=sources,
+                    )
+                    yield encode_sse("done", {"status": "complete"})
+                    return
                 summary = conversation.get("summary", "")
                 summary_through = conversation.get("summary_through_message_id")
                 try:
@@ -1116,6 +1257,10 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                     summarized_through_message_id=summary_through,
                     model_name=selected_model,
                     replace_last_turn=payload.retry_last,
+                    selected_document_ids=(
+                        [item["id"] for item in attached_documents]
+                        if attached_documents else None
+                    ),
                 )
                 document_scope = None
                 if demo_store:

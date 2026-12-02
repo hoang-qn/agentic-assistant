@@ -26,7 +26,7 @@ from docx import Document as DocxDocument
 from langchain_core.tools import tool
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pypdf import PdfReader
 
 register_heif_opener(thumbnails=False)
@@ -391,7 +391,9 @@ def _merge_ocr_text(extracted_text: str, ocr_text: str) -> str:
     return "\n".join(part for part in (extracted_text.strip(), "\n".join(additions)) if part)
 
 
-def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
+def _extract_pdf(
+    data: bytes, *, run_ocr: bool = True
+) -> tuple[list[dict[str, Any]], int, bool, bool]:
     if not data.startswith(b"%PDF-"):
         raise DocumentProcessingError(
             "mime_type_mismatch", "Nội dung tệp không phải là PDF hợp lệ."
@@ -416,7 +418,7 @@ def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
             text = page.extract_text() or ""
             has_extractable_text = bool(_normalize_text(text))
             needs_ocr = not has_extractable_text or _pdf_page_has_images(page)
-            if needs_ocr:
+            if needs_ocr and run_ocr:
                 if ocr_pages < MAX_OCR_PDF_PAGES:
                     ocr_pages += 1
                     try:
@@ -445,20 +447,22 @@ def _extract_pdf(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
         ) from error
     pages, truncated = _limit_pages(pages, page_count=page_count)
     truncated = truncated or truncated_by_ocr_limit
-    if not any(page["text"] for page in pages):
+    if run_ocr and not any(page["text"] for page in pages):
         raise DocumentProcessingError(
             "pdf_no_text", "OCR không nhận dạng được chữ trong PDF. Hãy thử bản rõ nét hơn."
         )
     return pages, page_count, truncated, ocr_pages > 0
 
 
-def _extract_image(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
+def _extract_image(
+    data: bytes, *, run_ocr: bool = True
+) -> tuple[list[dict[str, Any]], int, bool, bool]:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(data)) as source:
                 image = _prepare_ocr_image(source)
-                text = _ocr_image(image)
+                text = _ocr_image(image) if run_ocr else ""
     except DocumentProcessingError:
         raise
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
@@ -472,7 +476,7 @@ def _extract_image(data: bytes) -> tuple[list[dict[str, Any]], int, bool, bool]:
             "image_pixel_limit", "Ảnh vượt giới hạn xử lý OCR an toàn."
         ) from error
     pages, truncated = _limit_pages([{"page": 1, "text": text}], page_count=1)
-    if not pages[0]["text"]:
+    if run_ocr and not pages[0]["text"]:
         raise DocumentProcessingError(
             "image_no_text", "Không tìm thấy chữ trong ảnh. Hãy thử ảnh rõ hơn hoặc thẳng hơn."
         )
@@ -580,6 +584,8 @@ def extract_document(
     filename: str,
     data: bytes,
     declared_media_type: str | None = None,
+    *,
+    run_ocr: bool = True,
 ) -> dict[str, Any]:
     """Validate extension and bytes, then extract bounded text with page metadata."""
 
@@ -590,11 +596,11 @@ def extract_document(
     _validate_declared_media_type(extension, declared_media_type)
     ocr_used = False
     if extension == ".pdf":
-        pages, page_count, truncated, ocr_used = _extract_pdf(data)
+        pages, page_count, truncated, ocr_used = _extract_pdf(data, run_ocr=run_ocr)
     elif extension in {
         ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".heic", ".heif"
     }:
-        pages, page_count, truncated, ocr_used = _extract_image(data)
+        pages, page_count, truncated, ocr_used = _extract_image(data, run_ocr=run_ocr)
     elif extension == ".docx":
         pages, page_count, truncated = _extract_docx(data)
     else:
@@ -935,6 +941,26 @@ class DocumentRepository:
             return None
         return self.upload_dir / row["storage_name"]
 
+    def update_document_extraction(
+        self, document_id: str, extracted: dict[str, Any]
+    ) -> bool:
+        """Replace placeholder OCR text with the completed background extraction."""
+
+        with self._connection() as connection:
+            cursor = connection.execute(
+                "UPDATE documents SET page_count = ?, pages_json = ?, truncated = ?, "
+                "ocr_used = ?, updated_at = ? WHERE id = ?",
+                (
+                    extracted["page_count"],
+                    json.dumps(extracted["pages"], ensure_ascii=False, separators=(",", ":")),
+                    int(extracted["truncated"]),
+                    int(extracted.get("ocr_used", False)),
+                    utc_now(),
+                    document_id,
+                ),
+            )
+        return cursor.rowcount > 0
+
     def set_rag_status(
         self,
         document_id: str,
@@ -983,13 +1009,36 @@ class DocumentRepository:
 
 class ReadDocumentArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    document_id: str = Field(min_length=32, max_length=32, description="ID from the document list")
+    document_id: str | None = Field(
+        default=None,
+        min_length=32,
+        max_length=32,
+        description="Internal document ID, only if it was explicitly provided.",
+    )
+    document_number: int | None = Field(
+        default=None,
+        ge=1,
+        description="Displayed uploaded-document number, such as 1 or 2.",
+    )
+    filename: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=255,
+        description="Exact uploaded filename when the user names a file.",
+    )
     max_chars: int = Field(
         default=READ_DOCUMENT_DEFAULT_CHARS,
         ge=100,
         le=READ_DOCUMENT_MAX_CHARS,
         description="Maximum extracted text returned to the model",
     )
+
+    @model_validator(mode="after")
+    def require_one_document_reference(self) -> ReadDocumentArguments:
+        references = [self.document_id, self.document_number, self.filename]
+        if sum(value is not None for value in references) != 1:
+            raise ValueError("Provide exactly one of document_id, document_number, or filename.")
+        return self
 
 
 def build_document_read_result(
@@ -1029,16 +1078,68 @@ def build_document_read_result(
 
 @tool(args_schema=ReadDocumentArguments)
 async def read_uploaded_document(
-    document_id: str, max_chars: int = READ_DOCUMENT_DEFAULT_CHARS
+    document_id: str | None = None,
+    document_number: int | None = None,
+    filename: str | None = None,
+    max_chars: int = READ_DOCUMENT_DEFAULT_CHARS,
 ) -> str:
-    """Read an uploaded PDF, DOCX, TXT, Markdown, or OCR-processed image by document ID."""
+    """Read an uploaded file by its displayed number, exact filename, or explicit ID.
+
+    Prefer document_number when the user refers to a numbered file. Use filename for an
+    explicitly named file. The internal ID is not normally shown in the chat interface.
+    """
 
     from app.config import get_settings
 
     settings = get_settings()
     repository = DocumentRepository(settings.database_path, settings.upload_dir)
     try:
-        if not document_is_accessible(document_id):
+        if document_id is not None:
+            if not document_is_accessible(document_id):
+                return json.dumps(
+                    {
+                        "ok": False,
+                        "error": {
+                            "code": "document_not_found",
+                            "message": "The document could not be found.",
+                        },
+                    },
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            selected_id = document_id
+        else:
+            documents = filter_accessible_documents(
+                await asyncio.to_thread(repository.list_documents)
+            )
+            documents = [item for item in documents if not item.get("is_demo_corpus")]
+            if document_number is not None:
+                selected = (
+                    documents[document_number - 1]
+                    if document_number <= len(documents)
+                    else None
+                )
+            else:
+                matches = [
+                    item for item in documents
+                    if str(item.get("filename", "")).casefold() == str(filename).casefold()
+                ]
+                selected = matches[0] if len(matches) == 1 else None
+            if selected is None:
+                return json.dumps(
+                    {
+                        "ok": False,
+                        "error": {
+                            "code": "document_not_found",
+                            "message": "The document could not be found.",
+                        },
+                    },
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            selected_id = str(selected["id"])
+
+        if not document_is_accessible(selected_id):
             return json.dumps(
                 {
                     "ok": False,
@@ -1051,10 +1152,11 @@ async def read_uploaded_document(
                 separators=(",", ":"),
             )
         document = await asyncio.to_thread(
-            repository.get_document, document_id, include_pages=True
+            repository.get_document, selected_id, include_pages=True
         )
         result = build_document_read_result(document, max_chars=max_chars)
     except Exception:
+        logger.exception("Could not read an uploaded document")
         result = {
             "ok": False,
             "error": {"code": "document_read_failed", "message": "The document could not be read."},

@@ -150,6 +150,7 @@ if (config.auth_enabled && config.firebase_config) {
   }
 
   document.querySelector("#account-button").addEventListener("click", () => dialog.showModal());
+  document.querySelector("#account-dialog-dismiss").addEventListener("click", () => dialog.close());
   document.querySelector("#account-close").addEventListener("click", () => dialog.close());
   modeButton.addEventListener("click", () => {
     setMode(!register);

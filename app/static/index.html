@@ -164,11 +164,14 @@
         text-transform: uppercase;
       }
       .account-button { max-width: min(34vw, 230px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: white; color: var(--ink); cursor: pointer; font: inherit; font-size: 13px; }
-      .account-dialog { box-sizing: border-box; width: min(420px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); }
+      .account-dialog { box-sizing: border-box; width: min(480px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; padding: 26px; box-shadow: var(--shadow); }
       .account-dialog [hidden] { display: none !important; }
       .account-dialog::backdrop { background: rgb(20 30 40 / 42%); }
-      .account-dialog form { display: grid; gap: 12px; }
-      .account-dialog h2 { margin: 0 0 4px; font-size: 24px; }
+      .account-dialog form { display: grid; gap: 14px; }
+      .account-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+      .account-header h2 { margin: 0; font-size: 24px; }
+      .account-dialog .account-dialog-dismiss { display: grid; width: 34px; min-height: 34px; flex: 0 0 auto; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 9px; color: var(--ink-soft); background: transparent; font-size: 24px; line-height: 1; }
+      .account-dialog .account-dialog-dismiss:hover { border-color: var(--line); background: var(--surface-muted); }
       .account-dialog .account-intro { margin: 0 0 4px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
       .account-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
       .account-dialog input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; font: inherit; font-weight: 400; }
@@ -193,20 +196,24 @@
       .account-verification-actions { display: grid; gap: 8px; }
       .account-verification-actions button:first-child { border-color: var(--accent); background: var(--accent); color: white; font-weight: 650; }
       .account-verification-status { min-height: 1.5em; color: var(--ink-soft); }
-      .account-dialog #account-close { margin-top: 4px; }
-      .account-profile { margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-muted); font-size: 14px !important; overflow-wrap: anywhere; }
-      .account-dialog #account-delete-open {
-        justify-self: end;
-        width: max-content;
-        min-height: 32px;
-        margin-top: 2px;
-        padding: 4px 8px;
-        border: 0;
-        background: transparent;
-        color: #9b3c35;
-        font-size: 12px;
-      }
-      .account-dialog #account-delete-open:hover { background: #fff4f2; text-decoration: underline; }
+      .account-dialog #account-close { justify-self: center; width: max-content; min-height: 34px; padding: 4px 10px; border: 0; color: var(--accent); background: transparent; font-size: 13px; }
+      .account-dialog #account-close:hover { text-decoration: underline; }
+      .account-profile { display: flex; align-items: center; gap: 13px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-muted); }
+      .account-profile-avatar { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border: 1px solid #cfe4da; border-radius: 50%; color: var(--accent); background: var(--accent-soft); font-size: 16px; font-weight: 750; }
+      .account-profile-details { display: grid; min-width: 0; gap: 5px; }
+      .account-profile-email { color: var(--ink); font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+      .account-role-pill { width: max-content; max-width: 100%; padding: 3px 8px; border: 1px solid #d9e8e1; border-radius: 999px; color: #426455; background: white; font-size: 11px; font-weight: 600; }
+      .account-session-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 6px; }
+      .account-session-copy { display: grid; gap: 3px; }
+      .account-session-copy strong { font-size: 13px; }
+      .account-session-copy span { color: var(--ink-soft); font-size: 12px; }
+      .account-dialog #account-logout { width: auto; min-height: 36px; flex: 0 0 auto; padding: 6px 12px; font-size: 13px; }
+      .account-danger-zone { display: grid; gap: 9px; padding: 14px; border: 1px solid #f0d5d2; border-radius: 12px; background: #fffafa; }
+      .account-danger-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .account-danger-heading h3 { margin: 0; color: #873b35; font-size: 13px; }
+      .account-danger-zone > p { margin: 0; color: #765b59; }
+      .account-dialog #account-delete-open { width: max-content; min-height: 34px; justify-self: start; padding: 5px 10px; border-color: #e6bdb9; color: #a4332b; background: white; font-size: 12px; font-weight: 650; }
+      .account-dialog #account-delete-open:hover { border-color: #d89b96; background: #fff4f2; }
       .account-delete-panel { display: grid; gap: 9px; padding: 14px; border: 1px solid #edc9c5; border-radius: 11px; background: #fff8f7; }
       .account-delete-panel[hidden] { display: none; }
       .account-delete-panel h3 { margin: 0; color: #a4332b; font-size: 16px; }
@@ -216,6 +223,18 @@
       .account-delete-actions #account-delete-confirm { color: white; border-color: #b42318; background: #b42318; }
       .account-delete-actions #account-delete-confirm:disabled { opacity: .45; }
       .account-delete-status { min-height: 1.5em; color: #a4332b !important; }
+      .account-dialog.is-signed-in { width: min(460px, calc(100vw - 28px)); }
+      .account-dialog.is-signed-in form { gap: 16px; }
+      .account-dialog.is-signed-in #account-title { font-size: 23px; }
+      .account-dialog.is-signed-in #account-status:not([hidden]) { margin: 0 !important; }
+      .account-dialog.is-signed-in #account-delete-panel { margin-top: 2px; }
+      @media (max-width: 520px) {
+        .account-dialog { padding: 21px; }
+        .account-dialog.is-signed-in { padding: 20px; }
+        .account-dialog.is-signed-in #account-title { font-size: 21px; }
+        .account-session-actions { align-items: flex-start; }
+        .account-profile { padding: 13px; }
+      }
       .action-panel { display: flex; min-height: 0; max-height: 30vh; flex-direction: column; gap: 8px; }
       .action-panel[hidden] { display: none; }
       .action-card { padding: 8px; border: 1px solid #e5d7c8; border-radius: 9px; background: #fffdfb; }
@@ -623,6 +642,26 @@
         box-shadow: 0 3px 12px rgb(36 53 72 / 3%);
       }
 
+      .message-attachment-list {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 5px;
+        margin-top: 6px;
+      }
+      .message-attachment {
+        max-width: min(100%, 280px);
+        overflow: hidden;
+        padding: 4px 8px;
+        border: 1px solid #dce8e2;
+        border-radius: 8px;
+        color: #536174;
+        background: #f7faf8;
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
       .message-content p { margin: 0 0 0.8em; }
       .message-content p:last-child { margin-bottom: 0; }
       .message-content h1, .message-content h2, .message-content h3,
@@ -748,6 +787,35 @@
       }
 
       .document-file-input { display: none; }
+      .chat-attachments { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chat-attachments[hidden] { display: none; }
+      .attachment-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        padding: 5px 8px 5px 10px;
+        border: 1px solid #dce8e2;
+        border-radius: 10px;
+        color: #425266;
+        background: #f7faf8;
+        font-size: 12px;
+      }
+      .attachment-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .attachment-chip-mode { color: #758295; white-space: nowrap; }
+      .attachment-chip-remove {
+        display: grid;
+        width: 22px;
+        height: 22px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 0;
+        border-radius: 6px;
+        color: #637185;
+        background: transparent;
+        cursor: pointer;
+      }
+      .attachment-chip-remove:hover { background: #eaf0ed; }
       .composer-toolbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
       .composer-toolbar-spacer { flex: 1; }
       .attach-button {
@@ -1092,6 +1160,7 @@
           <input id="document-file-input" class="document-file-input" type="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.heic,.heif" multiple>
           <label class="sr-only" for="message-input">Tin nhắn của bạn</label>
           <textarea id="message-input" name="message" rows="1" maxlength="3000" placeholder="Nhắn tin cho Agentic Assistant..." autocomplete="off" required></textarea>
+          <div id="chat-attachments" class="chat-attachments" aria-label="Tệp đính kèm" hidden></div>
           <div class="composer-toolbar">
             <button id="document-attach-button" class="attach-button" type="button" aria-label="Đính kèm tài liệu" title="Đính kèm tài liệu">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.5 12.5 14.7 6.3a3.2 3.2 0 0 1 4.5 4.5l-8.7 8.7a5 5 0 0 1-7.1-7.1l8.1-8.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -1163,9 +1232,18 @@
 
     <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-title">
       <form id="account-form">
-        <h2 id="account-title">Đăng nhập</h2>
+        <header class="account-header">
+          <h2 id="account-title">Đăng nhập</h2>
+          <button id="account-dialog-dismiss" class="account-dialog-dismiss" type="button" aria-label="Đóng hộp thoại">×</button>
+        </header>
         <p id="account-intro" class="account-intro">Đăng nhập để lưu các cuộc trò chuyện và tài liệu của bạn.</p>
-        <p id="account-profile" class="account-profile" hidden></p>
+        <div id="account-profile" class="account-profile" hidden>
+          <span id="account-profile-avatar" class="account-profile-avatar" aria-hidden="true">A</span>
+          <div class="account-profile-details">
+            <strong id="account-profile-email" class="account-profile-email"></strong>
+            <span id="account-profile-role" class="account-role-pill"></span>
+          </div>
+        </div>
         <label>Email<input id="account-email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
         <label>Mật khẩu<input id="account-password" type="password" autocomplete="current-password" minlength="6" placeholder="Ít nhất 6 ký tự" required></label>
         <button id="account-submit" type="submit">Đăng nhập</button>
@@ -1186,8 +1264,20 @@
             <button id="account-back-to-login" type="button">Quay lại đăng nhập</button>
           </div>
         </section>
-        <button id="account-logout" type="button" hidden>Đăng xuất</button>
-        <button id="account-delete-open" class="account-delete-trigger" type="button" hidden>Xóa tài khoản</button>
+        <section class="account-session-actions" id="account-session-actions" hidden aria-label="Phiên đăng nhập">
+          <div class="account-session-copy">
+            <strong>Phiên đăng nhập</strong>
+            <span>Đăng xuất khỏi tài khoản trên thiết bị này.</span>
+          </div>
+          <button id="account-logout" type="button">Đăng xuất</button>
+        </section>
+        <section id="account-danger-zone" class="account-danger-zone" hidden aria-labelledby="account-danger-title">
+          <div class="account-danger-heading">
+            <h3 id="account-danger-title">Xóa tài khoản</h3>
+          </div>
+          <p>Tài khoản, cuộc trò chuyện và tài liệu riêng sẽ bị xóa vĩnh viễn.</p>
+          <button id="account-delete-open" type="button" hidden>Xóa tài khoản…</button>
+        </section>
         <section id="account-delete-panel" class="account-delete-panel" aria-labelledby="account-delete-title" hidden>
           <h3 id="account-delete-title">Xóa tài khoản</h3>
           <p class="account-delete-warning">Thao tác này không thể hoàn tác. Tài khoản Firebase, các cuộc trò chuyện và tài liệu riêng gắn với tài khoản sẽ bị xóa.</p>
@@ -1297,6 +1387,7 @@
       const composer = document.querySelector("#chat-form");
       const documentList = document.querySelector("#document-list");
       const documentStatus = document.querySelector("#document-status");
+      const chatAttachmentsElement = document.querySelector("#chat-attachments");
       const composerFeedback = document.querySelector("#composer-feedback");
       const documentDialog = document.querySelector("#document-dialog");
       const documentDialogTitle = document.querySelector("#document-dialog-title");
@@ -1320,6 +1411,7 @@
       let activeController = null;
       let isSending = false;
       let isUploadingDocuments = false;
+      let chatAttachments = [];
       let documentStatusTimer = null;
       let documentStatusPollCount = 0;
       let currentConversationId = null;
@@ -1579,12 +1671,14 @@
         button.hidden = false;
         button.textContent = profile.role === "guest" ? "Đăng nhập" : `${profile.email || "Tài khoản"} · ${profile.role === "owner" ? "Chủ" : "Người dùng"}`;
         const signedIn = profile.role !== "guest";
+        const accountDialog = document.querySelector("#account-dialog");
+        accountDialog.classList.toggle("is-signed-in", signedIn);
         document.querySelector("#account-title").textContent = signedIn ? "Tài khoản của bạn" : "Đăng nhập";
         document.querySelector("#account-intro").hidden = signedIn;
         document.querySelector("#account-profile").hidden = !signedIn;
-        document.querySelector("#account-profile").textContent = signedIn
-          ? `${profile.email || "Tài khoản"} · Vai trò: ${profile.role === "owner" ? "Chủ dự án" : "Người dùng"}`
-          : "";
+        document.querySelector("#account-profile-email").textContent = profile.email || "Tài khoản";
+        document.querySelector("#account-profile-role").textContent = profile.role === "owner" ? "Chủ dự án" : "Người dùng";
+        document.querySelector("#account-profile-avatar").textContent = (profile.email || "A").slice(0, 1).toUpperCase();
         const emailInput = document.querySelector("#account-email");
         const passwordInput = document.querySelector("#account-password");
         emailInput.closest("label").hidden = signedIn;
@@ -1603,10 +1697,12 @@
           accountStatus.classList.remove("is-error");
         }
         accountStatus.hidden = signedIn || !accountStatus.textContent.trim();
-        document.querySelector("#account-logout").hidden = !signedIn;
+        document.querySelector("#account-session-actions").hidden = !signedIn;
+        document.querySelector("#account-danger-zone").hidden = !signedIn;
         document.querySelector("#account-delete-open").hidden = !signedIn;
         if (!signedIn) document.querySelector("#account-delete-panel").hidden = true;
-        document.querySelector("#account-close").textContent = signedIn ? "Đóng" : "Tiếp tục dùng thử";
+        document.querySelector("#account-close").hidden = signedIn;
+        document.querySelector("#account-close").textContent = "Tiếp tục dùng thử";
         return profile;
       };
 
@@ -1921,6 +2017,62 @@
         return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
       }
 
+      function renderChatAttachments() {
+        chatAttachmentsElement.replaceChildren();
+        chatAttachmentsElement.hidden = chatAttachments.length === 0;
+        const directEligible = chatAttachments.length <= 3
+          && chatAttachments.reduce((sum, item) => sum + Number(item.size_bytes || 0), 0)
+            <= 8 * 1024 * 1024
+          && chatAttachments.every((item) => {
+            const ext = String(item.extension || "").toLowerCase();
+            return (ext === ".pdf" && Number(item.size_bytes) <= 8 * 1024 * 1024
+                && Number(item.page_count || 0) <= 10)
+              || ([".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".heic", ".heif"]
+                .includes(ext) && Number(item.size_bytes) <= 5 * 1024 * 1024);
+          });
+        for (const item of chatAttachments) {
+          const chip = document.createElement("span");
+          chip.className = "attachment-chip";
+          const name = document.createElement("span");
+          name.className = "attachment-chip-name";
+          name.textContent = item.filename;
+          name.title = item.filename;
+          const mode = document.createElement("span");
+          mode.className = "attachment-chip-mode";
+          mode.textContent = providerSelect.value === "gemini" && directEligible
+            ? "Gemini đọc trực tiếp"
+            : "Tìm qua RAG";
+          const remove = document.createElement("button");
+          remove.className = "attachment-chip-remove";
+          remove.type = "button";
+          remove.textContent = "×";
+          remove.setAttribute("aria-label", `Bỏ tệp ${item.filename} khỏi tin nhắn`);
+          remove.addEventListener("click", () => {
+            chatAttachments = chatAttachments.filter((attached) => attached.id !== item.id);
+            renderChatAttachments();
+          });
+          chip.append(name, mode, remove);
+          chatAttachmentsElement.append(chip);
+        }
+      }
+
+      function renderMessageAttachments(message, documents) {
+        if (!Array.isArray(documents) || !documents.length) return;
+        const list = document.createElement("div");
+        list.className = "message-attachment-list";
+        for (const item of documents) {
+          if (typeof item?.title !== "string" || !item.title) continue;
+          const chip = document.createElement("span");
+          chip.className = "message-attachment";
+          chip.textContent = `📎 ${item.title}`;
+          chip.title = item.title;
+          list.append(chip);
+        }
+        if (list.childElementCount) {
+          message.querySelector(".message-body .message-content")?.after(list);
+        }
+      }
+
       function renderDocuments(documents) {
         documentList.replaceChildren();
         if (!documents.length) {
@@ -2113,7 +2265,13 @@
           const formData = new FormData();
           formData.append("file", file, file.name);
           try {
-            await apiJSON("/api/files", { method: "POST", body: formData });
+            const stored = await apiJSON("/api/files", { method: "POST", body: formData });
+            if (chatAttachments.length < 5) {
+              chatAttachments.push(stored);
+              renderChatAttachments();
+            } else {
+              failures.push(`${file.name}: đã đạt giới hạn 5 tệp đính kèm cho một lượt chat`);
+            }
             uploaded += 1;
           } catch (error) {
             failures.push(`${file.name}: ${error.message || "không tải được"}`);
@@ -2127,7 +2285,8 @@
         if (failures.length) {
           documentStatus.textContent = `${uploaded} tệp đã tải; ${failures.join(" · ")}`;
         } else {
-          documentStatus.textContent = `Đã tải ${uploaded} tài liệu. Đang lập chỉ mục cục bộ…`;
+          documentStatus.textContent =
+            `Đã tải ${uploaded} tệp. Đang đọc/OCR và lập chỉ mục để dùng cho các câu hỏi tiếp theo…`;
         }
       }
 
@@ -2167,6 +2326,8 @@
         if (!window.confirm(`Xóa tài liệu “${stored.filename}”?`)) return;
         try {
           await apiJSON(`/api/files/${encodeURIComponent(stored.id)}`, { method: "DELETE" });
+          chatAttachments = chatAttachments.filter((item) => item.id !== stored.id);
+          renderChatAttachments();
           await refreshDocuments();
           documentStatus.textContent = `Đã xóa ${stored.filename}.`;
         } catch (error) {
@@ -2250,6 +2411,17 @@
         for (let index = 0; index < messages.length; index += 1) {
           const stored = messages[index];
           const { message, body, content, sources } = createMessage(stored.role, stored.content || "");
+          if (stored.role === "user") {
+            const followingAssistant = messages[index + 1];
+            const attachedSources = (followingAssistant?.sources || [])
+              .filter((source) => source?.attachment === true && source.document_id);
+            renderMessageAttachments(message, attachedSources);
+          } else {
+            const attachedIds = (stored.sources || [])
+              .filter((source) => source?.attachment === true)
+              .map((source) => source.document_id).filter(Boolean);
+            message.dataset.documentIds = JSON.stringify(attachedIds);
+          }
           if (stored.role === "assistant" && stored.content) renderMarkdown(content, stored.content);
           renderSources(sources, stored.sources || []);
           if (stored.status === "interrupted") {
@@ -2443,6 +2615,9 @@
           return;
         }
         clearComposerFeedback();
+        const messageDocumentIds = retryLast && assistantMessage
+          ? JSON.parse(assistantMessage.dataset.documentIds || "[]")
+          : chatAttachments.map((item) => item.id);
 
         if (!currentConversationId) {
           try {
@@ -2474,6 +2649,10 @@
         } else {
           userArticle = createMessage("user", message).message;
           assistantArticle = createMessage("assistant").message;
+          assistantArticle.dataset.documentIds = JSON.stringify(messageDocumentIds);
+          renderMessageAttachments(userArticle, chatAttachments
+            .filter((item) => messageDocumentIds.includes(item.id))
+            .map((item) => ({ title: item.filename })));
         }
         const body = assistantArticle.querySelector(".message-body");
         const content = body.querySelector(".message-content");
@@ -2555,12 +2734,18 @@
               provider: providerSelect.value,
               ...(providerSelect.value === "gemini" ? { model: geminiModelSelect.value } : {}),
               conversation_id: currentConversationId,
+              ...(messageDocumentIds.length ? { document_ids: messageDocumentIds } : {}),
               ...(retryLast ? { retry_last: true } : {}),
             }),
             signal: controller.signal,
           });
           if (!response.ok) throw new Error(await readValidationError(response));
           responseAccepted = true;
+          if (!retryLast && messageDocumentIds.length) {
+            const sentIds = new Set(messageDocumentIds);
+            chatAttachments = chatAttachments.filter((item) => !sentIds.has(item.id));
+            renderChatAttachments();
+          }
           if (!response.body) throw new Error("Trình duyệt không đọc được luồng phản hồi.");
 
           const reader = response.body.getReader();
@@ -2665,7 +2850,10 @@
       newChatButton.addEventListener("click", () => { void startNewConversation(); });
       temporaryChatButton.addEventListener("click", () => { void startTemporaryConversation(); });
 
-      providerSelect.addEventListener("change", updateProviderHint);
+      providerSelect.addEventListener("change", () => {
+        renderChatAttachments();
+        updateProviderHint();
+      });
       geminiModelSelect.addEventListener("change", () => {
         try { localStorage.setItem(geminiModelStorageKey, geminiModelSelect.value); } catch (_) {}
         updateProviderHint();

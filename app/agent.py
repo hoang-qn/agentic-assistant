@@ -1383,6 +1383,7 @@ async def stream_conversation_response(
     summarized_through_message_id: str | None = None,
     model_name: str | None = None,
     replace_last_turn: bool = False,
+    selected_document_ids: list[str] | None = None,
 ) -> AsyncIterator[AgentStreamEvent]:
     """Stream an agent reply while retaining F09's durable visible conversation thread."""
 
@@ -1552,7 +1553,32 @@ async def stream_conversation_response(
             _requested_document_numbers(message) if document_tool_selected else []
         )
         search_document_ids: list[str] | None = None
-        if requested_document_numbers:
+        if selected_document_ids:
+            accessible_ids = {item["id"] for item in all_documents}
+            if any(document_id not in accessible_ids for document_id in selected_document_ids):
+                mandatory_document_failure = "Không tìm thấy tài liệu đính kèm để tra cứu."
+            else:
+                search_document_ids = list(dict.fromkeys(selected_document_ids))
+                selected_documents = [
+                    item for item in all_documents if item["id"] in search_document_ids
+                ]
+                unavailable = [
+                    item for item in selected_documents
+                    if item.get("status") != "ready" or item.get("rag_status") != "indexed"
+                ]
+                if unavailable:
+                    if any(
+                        item.get("rag_status") in {"pending", "indexing"}
+                        for item in unavailable
+                    ):
+                        mandatory_document_failure = (
+                            "Tài liệu đính kèm đang được lập chỉ mục. Đợi hoàn tất rồi hỏi lại nhé."
+                        )
+                    else:
+                        mandatory_document_failure = (
+                            "Tài liệu đính kèm chưa sẵn sàng để tra cứu."
+                        )
+        elif requested_document_numbers:
             invalid_numbers = [
                 number for number in requested_document_numbers
                 if number < 1 or number > len(all_documents)
