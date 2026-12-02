@@ -2,6 +2,9 @@
 
 Chat assistant with a FastAPI backend, LangChain streaming, and a single-page HTML interface.
 
+> **Dành cho khách trải nghiệm:** xem [Hướng dẫn người dùng](docs/HUONG_DAN_NGUOI_DUNG.md)
+> để biết các chức năng hiện có, cách hỏi đáp tài liệu và những giới hạn của bản demo.
+
 ## Requirements
 
 - Python 3.11 or newer
@@ -35,9 +38,11 @@ Open <http://127.0.0.1:8000>. The health endpoint is <http://127.0.0.1:8000/heal
 ## Public demo for a small group
 
 For the Cloud Run + Neon deployment, follow [deploy/CLOUD_RUN.md](deploy/CLOUD_RUN.md).
-It persists demo conversations and shared rate counters in Neon. Document uploads and
-other write actions remain disabled there. The image includes one fictional employee
-handbook, which is indexed on startup so visitors can try document Q&A without uploading files.
+The current public demo persists conversations and shared usage counters in Neon. Visitors
+can upload up to five documents per browser/account; the files and their Chroma index use
+Cloud Run's temporary disk and may disappear after an instance restart or new deployment.
+The image also includes a product guide and a fictional HR policy corpus, indexed at startup
+and available read-only to visitors.
 
 The app has an opt-in `DEMO_MODE=true` for a CV or portfolio link. It requires separate
 `DATABASE_PATH`, `UPLOAD_DIR`, and `RAG_STORE_DIR` values so private local data cannot be
@@ -47,20 +52,23 @@ isolated with a random, HTTP-only cookie and removed after seven days. Each visi
 chat requests and ten new conversations per UTC day by default; the whole demo has a 200-request
 and 200-conversation daily cap. These caps bound API use but visitors can exhaust the shared cap.
 
-The public demo disables document uploads and changes, long-term memory, MCP, browser, Gmail,
-calendar, task and notification actions. It leaves chat, calculator, date/time, weather,
-currency conversion, Tavily web search and read-only access to the bundled fictional handbook
-available. Its extracted text and
-vector index live on the instance's temporary disk and are recreated at startup. Rate limits and
-visitor cookies are suitable for a small public preview, not a multi-user production account system.
+The public demo enables chat, selectable Gemini models, document upload and Q&A, web search,
+calculator, simple interest, date/time, weather and currency conversion. Long-term memory,
+MCP, browser automation, Gmail, calendar, task and notification actions are disabled. The
+current deployment limits guest usage to five chats and five new conversations per day per
+browser, signed-in usage to the configured per-user limits, and the whole demo to 50 chats
+and 50 new conversations per day. These values can be changed in Cloud Run configuration.
+Visitor isolation and quotas are suitable for a small public preview, not a production
+multi-tenant service. See the customer-facing guide for file limits, data handling and usage
+instructions.
 
 Optional Firebase Authentication adds email/password registration, Google sign-in, verified
 email accounts, password recovery, server-side sessions and separate conversation histories for
 guests and signed-in users. Set `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, and
 `FIREBASE_AUTH_DOMAIN` in the public demo environment, then set `OWNER_FIREBASE_UID` to the
-verified owner's Firebase UID. See [deploy/CLOUD_RUN.md](deploy/CLOUD_RUN.md). This initial
-account layer does not unlock persistent private uploads, memories, MCP or external actions;
-those remain disabled on the public deployment until they have per-account storage and credentials.
+verified owner's Firebase UID. See [deploy/CLOUD_RUN.md](deploy/CLOUD_RUN.md). Uploaded documents
+are separated by browser/account but remain on Cloud Run's temporary disk; do not treat them as
+durable private storage.
 
 For an always-on VM, create a dedicated non-root `agentic` user, copy the project to
 `/opt/agentic-assistant`, install dependencies in `.venv`, and create a writable

@@ -1,6 +1,8 @@
 # Bộ dữ liệu demo RAG
 
-Các tệp Markdown trong thư mục này là tài liệu **hư cấu do dự án tự viết** cho tổ chức giả lập Mây Tre. Chúng được nạp vào kho RAG chỉ trong chế độ demo, nhưng ẩn khỏi danh sách tài liệu người dùng, bộ đếm và công cụ liệt kê tệp. Người dùng vẫn có thể hỏi về chủ đề của chúng; trích dẫn hiển thị tên tệp và trang/đoạn nguồn.
+Các tệp Markdown chính sách nhân sự trong thư mục này là tài liệu **hư cấu do dự án tự viết** cho tổ chức giả lập Mây Tre. Tệp `09_agentic_assistant_product_guide.md` là hướng dẫn chức năng thật của ứng dụng. Tất cả tài liệu Markdown ở đây được nạp vào kho RAG chỉ trong chế độ demo, nhưng ẩn khỏi danh sách tài liệu người dùng, bộ đếm và công cụ liệt kê tệp. Người dùng vẫn có thể hỏi về chúng; trích dẫn hiển thị tên tệp và trang/đoạn nguồn.
+
+Tài liệu giới thiệu sản phẩm được tách riêng để trợ lý trả lời các câu hỏi như “ứng dụng có chức năng gì?” mà không nhầm lẫn thông tin sản phẩm với chính sách HR minh họa.
 
 Các ngưỡng thời gian và tiền chỉ nhằm tạo ví dụ truy xuất cụ thể, không phải chính sách hay tư vấn pháp lý. Không dùng chúng để ra quyết định ngoài demo.
 
