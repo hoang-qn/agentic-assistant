@@ -91,6 +91,12 @@ Nếu Tavily đã được cấu hình, thêm `,TAVILY_API_KEY=agentic-demo-tavi
 giá trị của `--set-secrets`. Deploy từ source sử dụng Cloud Build và Artifact Registry;
 hãy theo dõi mức sử dụng của các dịch vụ đó cùng Cloud Run và Neon.
 
+CI/CD cũng đặt `--max-instances=1`. Cloud Run vẫn tự tăng/giảm trong phạm vi 0–1 instance;
+không tự mở rộng thành nhiều instance. Lý do là tài liệu tải lên và chỉ mục Chroma đang nằm
+trên ổ tạm riêng của từng instance. Nếu tăng số instance ngay, một lượt chat có thể được gửi
+đến instance không chứa tài liệu vừa tải lên. Muốn mở rộng nhiều instance cần chuyển tài liệu
+và chỉ mục sang kho dùng chung trước, rồi cập nhật cả lệnh deploy và workflow CI/CD.
+
 ## Bật đăng ký và đăng nhập (Firebase Authentication)
 
 Tạo Firebase project gắn với Google Cloud project của Cloud Run, thêm Web app, bật
@@ -113,6 +119,20 @@ Nếu chưa có UID chủ, có thể bật ba biến `FIREBASE_*` trước, tạ
 dữ liệu của bản demo: tài liệu được lưu tạm trên Cloud Run và tách theo chủ sở hữu; memory,
 MCP và action vẫn bị khóa. Hãy dùng object storage bền vững trước khi nhận tài liệu cần
 được giữ qua các lần khởi động lại hoặc deploy.
+
+### Trang quản trị demo
+
+Sau khi `OWNER_FIREBASE_UID` được cấu hình và bạn đăng nhập đúng tài khoản đó, mở
+`/admin` trên tên miền Cloud Run hoặc chọn **Quản trị demo** ở thanh bên. Trang này cho
+phép xem lượt dùng trong ngày, thay quota mặc định cho khách/tài khoản/toàn demo, đặt quota
+riêng cho tài khoản, reset lượt chat hoặc lượt tạo hội thoại của một tài khoản/khách, và xem
+30 thao tác quản trị gần nhất. Mọi thay đổi được lưu trong cùng Neon database với quota nên
+có hiệu lực qua các revision Cloud Run. Ngày quota được tính theo UTC; reset không xóa chat
+hay tài liệu. Tài khoản owner được bảo vệ khỏi reset và quota riêng.
+
+Các tài khoản xuất hiện trong bảng sau lần đầu đăng nhập vào ứng dụng. Khách được nhận diện
+bằng mã băm gắn với cookie trình duyệt; xóa cookie hoặc đổi trình duyệt sẽ tạo mã khách mới.
+Vì vậy trang này không thể hợp nhất hay nhận diện danh tính thật của khách dùng thử.
 
 ## Bật CD bằng GitHub Actions
 

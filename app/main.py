@@ -23,10 +23,11 @@ from openai import (
     AuthenticationError,
     RateLimitError,
 )
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app import agent
 from app.actions import ActionStore, approve_action
+from app.admin import AdminRepository
 from app.agent import MissingAPIKeyError, MissingGeminiAPIKeyError
 from app.auth import SESSION_SECONDS, AuthStore, FirebaseTokenVerifier
 from app.browser import browser_sessions
@@ -96,6 +97,43 @@ class RenameConversationRequest(BaseModel):
 
 class SessionLoginRequest(BaseModel):
     id_token: str = Field(min_length=100, max_length=8192)
+
+
+class AdminSettingsRequest(BaseModel):
+    guest_daily_chats: int = Field(ge=1, le=1000)
+    user_daily_chats: int = Field(ge=1, le=1000)
+    global_daily_chats: int = Field(ge=1, le=100000)
+    guest_daily_conversations: int = Field(ge=1, le=1000)
+    user_daily_conversations: int = Field(ge=1, le=1000)
+    global_daily_conversations: int = Field(ge=1, le=100000)
+
+
+class AdminUserQuotaRequest(BaseModel):
+    daily_chats: int = Field(ge=1, le=1000)
+    daily_conversations: int = Field(ge=1, le=1000)
+
+
+class AdminUsageResetRequest(BaseModel):
+    owner_id: str = Field(min_length=1, max_length=140)
+    reset_chats: bool = True
+    reset_conversations: bool = False
+
+    @field_validator("owner_id")
+    @classmethod
+    def validate_owner_id(cls, value: str) -> str:
+        if value.startswith("user:"):
+            uid = value[5:]
+            if uid and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", uid):
+                return value
+        if re.fullmatch(r"[a-f0-9]{64}", value):
+            return value
+        raise ValueError("Mã người dùng không hợp lệ.")
+
+    @model_validator(mode="after")
+    def require_reset_action(self) -> "AdminUsageResetRequest":
+        if not self.reset_chats and not self.reset_conversations:
+            raise ValueError("Chọn ít nhất một loại lượt cần đặt lại.")
+        return self
 
 
 def encode_sse(event: str, payload: dict[str, Any]) -> str:
@@ -227,6 +265,9 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     else:
         conversation_store = ConversationStore(app_settings.database_path)
         demo_store = DemoStore(app_settings.database_path) if app_settings.demo_mode else None
+    admin_repository = (
+        AdminRepository(database_url or app_settings.database_path) if demo_store else None
+    )
     auth_enabled = bool(app_settings.firebase_project_id and app_settings.firebase_web_api_key)
     auth_store = AuthStore(database_url or app_settings.database_path) if auth_enabled else None
     firebase_verifier = (
@@ -252,8 +293,27 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     def demo_owner(request: Request) -> str:
         return request.state.demo_owner
 
-    def owner_limit(request: Request, guest_limit: int, user_limit: int) -> int:
-        return user_limit if getattr(request.state, "auth_user", None) else guest_limit
+    def quota_defaults() -> dict[str, int]:
+        return {
+            "guest_daily_chats": app_settings.demo_daily_chats_per_visitor,
+            "user_daily_chats": app_settings.auth_daily_chats_per_user,
+            "global_daily_chats": app_settings.demo_daily_chats_total,
+            "guest_daily_conversations": app_settings.demo_daily_conversations_per_visitor,
+            "user_daily_conversations": app_settings.auth_daily_conversations_per_user,
+            "global_daily_conversations": app_settings.demo_daily_conversations_total,
+        }
+
+    def require_admin(request: Request) -> dict[str, Any]:
+        user = getattr(request.state, "auth_user", None)
+        if (
+            not demo_store or not user or not app_settings.owner_firebase_uid
+            or user.get("uid") != app_settings.owner_firebase_uid
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Chỉ chủ dự án được dùng trang quản trị.",
+            )
+        return user
 
     def require_demo_owner(request: Request, conversation_id: str) -> None:
         if demo_store and not demo_store.owns(conversation_id, demo_owner(request)):
@@ -277,6 +337,8 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         await asyncio.to_thread(action_store.initialize)
         if demo_store:
             await asyncio.to_thread(demo_store.initialize)
+            if admin_repository:
+                await asyncio.to_thread(admin_repository.initialize)
             # Seed the hidden, fictional RAG corpus; pending-document indexing below
             # makes it searchable while keeping it out of user document lists.
             await asyncio.to_thread(ensure_demo_corpus, document_store)
@@ -399,15 +461,19 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
 
     @application.get("/api/config", tags=["system"])
     async def public_config() -> dict[str, Any]:
+        limits = (
+            await asyncio.to_thread(admin_repository.get_settings, quota_defaults())
+            if admin_repository else quota_defaults()
+        )
         return {
             "demo_mode": app_settings.demo_mode,
-            "demo_daily_chats_per_visitor": app_settings.demo_daily_chats_per_visitor,
-            "demo_daily_conversations_per_visitor": (
-                app_settings.demo_daily_conversations_per_visitor
-            ),
+            "demo_daily_chats_per_visitor": limits["guest_daily_chats"],
+            "demo_daily_conversations_per_visitor": limits["guest_daily_conversations"],
+            "demo_daily_chats_total": limits["global_daily_chats"],
+            "demo_daily_conversations_total": limits["global_daily_conversations"],
             "demo_max_documents_per_owner": app_settings.demo_max_documents_per_owner,
-            "auth_daily_chats_per_user": app_settings.auth_daily_chats_per_user,
-            "auth_daily_conversations_per_user": app_settings.auth_daily_conversations_per_user,
+            "auth_daily_chats_per_user": limits["user_daily_chats"],
+            "auth_daily_conversations_per_user": limits["user_daily_conversations"],
             "max_input_chars": app_settings.max_input_chars,
             "max_upload_bytes": app_settings.max_upload_bytes,
             "gemini_default_model": app_settings.gemini_model,
@@ -420,6 +486,85 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 if auth_enabled else None
             ),
         }
+
+    @application.get("/api/admin/overview", tags=["admin"])
+    async def admin_overview(request: Request) -> dict[str, Any]:
+        require_admin(request)
+        assert admin_repository is not None
+        return await asyncio.to_thread(
+            admin_repository.overview, quota_defaults(), app_settings.owner_firebase_uid or ""
+        )
+
+    @application.patch("/api/admin/settings", tags=["admin"])
+    async def admin_update_settings(
+        payload: AdminSettingsRequest, request: Request
+    ) -> dict[str, Any]:
+        admin = require_admin(request)
+        assert admin_repository is not None
+        updates = payload.model_dump()
+        await asyncio.to_thread(admin_repository.update_settings, updates, admin["uid"])
+        settings = await asyncio.to_thread(
+            admin_repository.get_settings, quota_defaults()
+        )
+        return {"settings": settings}
+
+    @application.put("/api/admin/users/{uid}/quota", tags=["admin"])
+    async def admin_set_user_quota(
+        uid: str, payload: AdminUserQuotaRequest, request: Request
+    ) -> dict[str, str]:
+        admin = require_admin(request)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", uid):
+            raise HTTPException(status_code=422, detail="Firebase UID không hợp lệ.")
+        if uid == app_settings.owner_firebase_uid:
+            raise HTTPException(
+                status_code=400,
+                detail="Không thể đặt quota riêng cho chủ dự án.",
+            )
+        assert admin_repository is not None
+        saved = await asyncio.to_thread(
+            admin_repository.set_user_override,
+            uid,
+            payload.daily_chats,
+            payload.daily_conversations,
+            admin["uid"],
+        )
+        if not saved:
+            raise HTTPException(
+                status_code=404,
+                detail="Không tìm thấy tài khoản đã đăng nhập.",
+            )
+        return {"status": "saved"}
+
+    @application.delete("/api/admin/users/{uid}/quota", tags=["admin"])
+    async def admin_clear_user_quota(uid: str, request: Request) -> dict[str, str]:
+        admin = require_admin(request)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", uid):
+            raise HTTPException(status_code=422, detail="Firebase UID không hợp lệ.")
+        if uid == app_settings.owner_firebase_uid:
+            raise HTTPException(status_code=400, detail="Không thể chỉnh quota của chủ dự án.")
+        assert admin_repository is not None
+        await asyncio.to_thread(admin_repository.clear_user_override, uid, admin["uid"])
+        return {"status": "cleared"}
+
+    @application.post("/api/admin/usage/reset", tags=["admin"])
+    async def admin_reset_usage(
+        payload: AdminUsageResetRequest, request: Request
+    ) -> dict[str, str]:
+        admin = require_admin(request)
+        if payload.owner_id == f"user:{admin['uid']}":
+            raise HTTPException(
+                status_code=400,
+                detail="Không thể reset quota của chính admin.",
+            )
+        assert admin_repository is not None
+        await asyncio.to_thread(
+            admin_repository.reset_usage,
+            payload.owner_id,
+            payload.reset_chats,
+            payload.reset_conversations,
+            admin["uid"],
+        )
+        return {"status": "reset"}
 
     @application.get("/api/auth/me", tags=["auth"])
     async def auth_me(request: Request) -> dict[str, Any]:
@@ -567,6 +712,11 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     async def chat_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
+    @application.get("/admin", include_in_schema=False)
+    async def admin_page(request: Request) -> FileResponse:
+        require_admin(request)
+        return FileResponse(STATIC_DIR / "admin.html")
+
     @application.get("/api/conversations", tags=["conversations"])
     async def list_conversations(request: Request) -> list[dict[str, Any]]:
         conversations = await conversation_store.list_conversations()
@@ -580,13 +730,20 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         request: Request,
         payload: CreateConversationRequest | None = None,
     ) -> dict[str, Any]:
-        if demo_store and not await asyncio.to_thread(
-            demo_store.consume_creation, demo_owner(request),
-            owner_limit(request, app_settings.demo_daily_conversations_per_visitor,
-                        app_settings.auth_daily_conversations_per_user),
-            app_settings.demo_daily_conversations_total,
-        ):
-            raise HTTPException(status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay.")
+        if demo_store:
+            assert admin_repository is not None
+            limits = await asyncio.to_thread(
+                admin_repository.effective_limits,
+                demo_owner(request), bool(getattr(request.state, "auth_user", None)),
+                quota_defaults(),
+            )
+            if not await asyncio.to_thread(
+                demo_store.consume_creation, demo_owner(request),
+                limits["conversations"], limits["global_conversations"],
+            ):
+                raise HTTPException(
+                    status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay."
+                )
         title = payload.title if payload and payload.title else DEFAULT_CONVERSATION_TITLE
         conversation = await conversation_store.create_conversation(title)
         if demo_store:
@@ -847,31 +1004,16 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 raise HTTPException(status_code=422, detail="Model Gemini không được hỗ trợ.")
         if demo_store and payload.conversation_id:
             require_demo_owner(request, payload.conversation_id)
-        if demo_store and not await asyncio.to_thread(
-            demo_store.consume_chat, demo_owner(request),
-            owner_limit(request, app_settings.demo_daily_chats_per_visitor,
-                        app_settings.auth_daily_chats_per_user),
-            app_settings.demo_daily_chats_total,
-        ):
-            raise HTTPException(status_code=429, detail="Đã hết lượt chat demo hôm nay.")
-        if demo_store and payload.conversation_id is None and not await asyncio.to_thread(
-            demo_store.consume_creation, demo_owner(request),
-            owner_limit(request, app_settings.demo_daily_conversations_per_visitor,
-                        app_settings.auth_daily_conversations_per_user),
-            app_settings.demo_daily_conversations_total,
-        ):
-            raise HTTPException(status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay.")
         conversation = (
-            await conversation_store.create_conversation()
-            if payload.conversation_id is None
-            else await conversation_store.get_conversation(payload.conversation_id)
+            await conversation_store.get_conversation(payload.conversation_id)
+            if payload.conversation_id else None
         )
-        if conversation is None:
+        if payload.conversation_id and conversation is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
-        if demo_store and payload.conversation_id is None:
-            await asyncio.to_thread(demo_store.assign, conversation["id"], demo_owner(request))
-
-        previous_messages = await conversation_store.list_messages(conversation["id"])
+        previous_messages = (
+            await conversation_store.list_messages(conversation["id"])
+            if conversation else []
+        )
         if payload.retry_last:
             if len(previous_messages) < 2:
                 raise HTTPException(status_code=409, detail="Không tìm thấy lượt chat để tạo lại.")
@@ -884,6 +1026,29 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 or previous_user.get("content") != payload.message
             ):
                 raise HTTPException(status_code=409, detail="Lượt chat cuối không thể tạo lại.")
+        if demo_store:
+            assert admin_repository is not None
+            limits = await asyncio.to_thread(
+                admin_repository.effective_limits,
+                demo_owner(request), bool(getattr(request.state, "auth_user", None)),
+                quota_defaults(),
+            )
+            quota_result = await asyncio.to_thread(
+                demo_store.consume_chat_request,
+                demo_owner(request), limits, payload.conversation_id is None,
+            )
+            if quota_result == "chat_limit":
+                raise HTTPException(status_code=429, detail="Đã hết lượt chat demo hôm nay.")
+            if quota_result == "conversation_limit":
+                raise HTTPException(
+                    status_code=429, detail="Đã hết lượt tạo hội thoại demo hôm nay."
+                )
+        if conversation is None:
+            conversation = await conversation_store.create_conversation()
+            if demo_store:
+                await asyncio.to_thread(demo_store.assign, conversation["id"], demo_owner(request))
+        if payload.retry_last:
+            previous_user, previous_assistant = previous_messages[-2:]
             user_message_id = previous_user["id"]
             assistant_message_id = previous_assistant["id"]
             previous_messages = previous_messages[:-2]

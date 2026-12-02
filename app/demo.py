@@ -161,3 +161,38 @@ class DemoStore:
             connection.execute("DELETE FROM demo_usage WHERE day < date('now', '-30 days')")
             connection.commit()
         return True
+
+    def consume_chat_request(
+        self, owner: str, limits: dict[str, int], create_conversation: bool
+    ) -> str:
+        """Charge a chat and its new conversation together, or charge neither."""
+        day = datetime.now(UTC).date().isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for table, personal_limit, global_limit, failure in (
+                ("demo_usage", limits["chats"], limits["global_chats"], "chat_limit"),
+                ("demo_creations", limits["conversations"],
+                 limits["global_conversations"], "conversation_limit"),
+            ):
+                if table == "demo_creations" and not create_conversation:
+                    continue
+                used = connection.execute(
+                    f"SELECT count FROM {table} WHERE day = ? AND visitor_hash = ?",
+                    (day, owner),
+                ).fetchone()
+                total = connection.execute(
+                    f"SELECT COALESCE(SUM(count), 0) FROM {table} WHERE day = ?", (day,)
+                ).fetchone()[0]
+                if (used and used[0] >= personal_limit) or total >= global_limit:
+                    return failure
+            for table in ("demo_usage", "demo_creations"):
+                if table == "demo_creations" and not create_conversation:
+                    continue
+                connection.execute(
+                    f"INSERT INTO {table}(day, visitor_hash, count) VALUES (?, ?, 1) "
+                    "ON CONFLICT(day, visitor_hash) DO UPDATE SET count = count + 1",
+                    (day, owner),
+                )
+                connection.execute(f"DELETE FROM {table} WHERE day < date('now', '-30 days')")
+            connection.commit()
+        return "ok"

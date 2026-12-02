@@ -57,7 +57,8 @@ calculator, simple interest, date/time, weather and currency conversion. Long-te
 MCP, browser automation, Gmail, calendar, task and notification actions are disabled. The
 current deployment limits guest usage to five chats and five new conversations per day per
 browser, signed-in usage to the configured per-user limits, and the whole demo to 50 chats
-and 50 new conversations per day. These values can be changed in Cloud Run configuration.
+and 50 new conversations per day. The owner can adjust these limits and reset today's
+usage in the protected `/admin` dashboard; Cloud Run settings provide the initial defaults.
 Visitor isolation and quotas are suitable for a small public preview, not a production
 multi-tenant service. See the customer-facing guide for file limits, data handling and usage
 instructions.

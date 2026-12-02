@@ -112,3 +112,42 @@ def test_quota_rejection_does_not_increment(monkeypatch) -> None:
     assert not store.consume_chat("visitor", per_visitor=5, global_limit=50)
     assert any("pg_advisory_xact_lock" in query for query in queries)
     assert not any("INSERT INTO demo_usage" in query for query in queries)
+
+
+def test_new_chat_checks_both_postgres_quotas_before_charging(monkeypatch) -> None:
+    queries = []
+
+    class Cursor:
+        def __init__(self, value):
+            self.value = value
+
+        def fetchone(self):
+            return self.value
+
+    class FakeConnection:
+        def execute(self, query, params=None):
+            queries.append(query)
+            if "SELECT count FROM demo_usage" in query:
+                return Cursor((0,))
+            if "SELECT count FROM demo_creations" in query:
+                return Cursor((1,))
+            if "SUM(count)" in query:
+                return Cursor((1,))
+            return Cursor(None)
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_connection() -> Iterator[FakeConnection]:
+        yield FakeConnection()
+
+    store = PostgresDemoStore("postgresql://example")
+    monkeypatch.setattr(store, "_connection", fake_connection)
+    result = store.consume_chat_request(
+        "visitor",
+        {"chats": 5, "global_chats": 50,
+         "conversations": 1, "global_conversations": 50},
+        create_conversation=True,
+    )
+    assert result == "conversation_limit"
+    assert not any("INSERT INTO" in query for query in queries)

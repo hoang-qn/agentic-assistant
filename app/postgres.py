@@ -226,3 +226,37 @@ class PostgresDemoStore:
 
     def consume_chat(self, owner: str, per_visitor: int, global_limit: int) -> bool:
         return self._consume("demo_usage", owner, per_visitor, global_limit)
+
+    def consume_chat_request(
+        self, owner: str, limits: dict[str, int], create_conversation: bool
+    ) -> str:
+        """Charge a chat and its new conversation in one serialized transaction."""
+        day = datetime.now(UTC).date()
+        with self._connection() as connection:
+            connection.execute("SELECT pg_advisory_xact_lock(714201)")
+            for table, personal_limit, global_limit, failure in (
+                ("demo_usage", limits["chats"], limits["global_chats"], "chat_limit"),
+                ("demo_creations", limits["conversations"],
+                 limits["global_conversations"], "conversation_limit"),
+            ):
+                if table == "demo_creations" and not create_conversation:
+                    continue
+                used = connection.execute(
+                    f"SELECT count FROM {table} WHERE day = %s AND visitor_hash = %s",
+                    (day, owner),
+                ).fetchone()
+                total = connection.execute(
+                    f"SELECT COALESCE(SUM(count), 0) FROM {table} WHERE day = %s", (day,)
+                ).fetchone()[0]
+                if (used and used[0] >= personal_limit) or total >= global_limit:
+                    return failure
+            for table in ("demo_usage", "demo_creations"):
+                if table == "demo_creations" and not create_conversation:
+                    continue
+                connection.execute(
+                    f"INSERT INTO {table}(day, visitor_hash, count) VALUES (%s, %s, 1) "
+                    f"ON CONFLICT(day, visitor_hash) DO UPDATE SET count = {table}.count + 1",
+                    (day, owner),
+                )
+                connection.execute(f"DELETE FROM {table} WHERE day < CURRENT_DATE - 30")
+        return "ok"

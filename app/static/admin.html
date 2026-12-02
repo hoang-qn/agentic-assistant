@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f7fa" />
+    <title>Quản trị · Agentic Assistant</title>
+    <style>
+      :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d2735; background: #f5f7fa; }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      button, input { font: inherit; }
+      .page { width: min(1180px, 100% - 32px); margin: 0 auto; padding: 24px 0 56px; }
+      header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 26px; }
+      h1 { margin: 0; font-size: clamp(25px, 4vw, 34px); letter-spacing: -.03em; }
+      h2 { margin: 0; font-size: 19px; }
+      .subtle, .muted { color: #667386; }
+      header p { margin: 6px 0 0; }
+      a { color: #26735f; text-decoration: none; font-weight: 650; }
+      a:hover { text-decoration: underline; }
+      .button { min-height: 38px; padding: 8px 12px; border: 1px solid #d8e2e9; border-radius: 9px; background: #fff; color: #1d2735; cursor: pointer; font-weight: 600; }
+      .button:hover { background: #f6faf8; }
+      .button.primary { color: white; border-color: #26735f; background: #26735f; }
+      .button.danger { color: #a63832; border-color: #f0d1ce; }
+      .button.small { min-height: 32px; padding: 5px 8px; font-size: 13px; }
+      .button:disabled { opacity: .55; cursor: wait; }
+      .notice { display: none; padding: 12px 14px; margin: 0 0 18px; border: 1px solid #f0d1ce; border-radius: 10px; color: #9e332d; background: #fff6f5; }
+      .notice.visible { display: block; }
+      .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+      .card, .panel { border: 1px solid #e0e6ed; border-radius: 14px; background: white; box-shadow: 0 4px 18px rgb(31 47 68 / 4%); }
+      .card { padding: 17px; }
+      .card-label { color: #667386; font-size: 13px; }
+      .card-value { margin-top: 6px; font-size: 26px; font-weight: 750; }
+      .panel { padding: 20px; margin-top: 16px; }
+      .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 15px; }
+      .panel-heading p { margin: 5px 0 0; font-size: 13px; color: #667386; }
+      .quota-grid { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 14px; }
+      label { display: grid; gap: 6px; color: #48566a; font-size: 13px; font-weight: 650; }
+      input { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #d8e2e9; border-radius: 8px; color: #1d2735; background: white; }
+      input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid rgb(38 115 95 / 24%); outline-offset: 2px; }
+      .form-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+      .table-wrap { width: 100%; overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { padding: 11px 9px; border-top: 1px solid #edf0f4; text-align: left; vertical-align: middle; }
+      th { color: #667386; font-size: 12px; font-weight: 700; white-space: nowrap; }
+      td { min-width: 100px; }
+      td.account { min-width: 190px; max-width: 260px; overflow-wrap: anywhere; }
+      td.actions { min-width: 185px; }
+      .uid { display: block; margin-top: 3px; color: #8490a0; font-size: 11px; }
+      .row-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+      .override-input { min-width: 76px; min-height: 34px; padding: 5px 7px; }
+      .empty { padding: 20px; color: #667386; text-align: center; }
+      details summary { color: #26735f; cursor: pointer; font-size: 12px; }
+      details pre { max-width: 330px; margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; color: #667386; }
+      .footnote { margin: 14px 0 0; color: #667386; font-size: 12px; line-height: 1.5; }
+      @media (max-width: 720px) {
+        .page { width: min(100% - 22px, 1180px); padding-top: 17px; }
+        header { align-items: flex-start; }
+        .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .quota-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .panel { padding: 15px; }
+        .table-wrap { overflow: visible; }
+        table, tbody, tr, td { display: block; width: 100%; }
+        thead { display: none; }
+        tbody tr { padding: 10px 12px; margin-top: 10px; border: 1px solid #e0e6ed; border-radius: 10px; }
+        td { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; padding: 8px 0; border-top: 0; }
+        td:not(.account):not(.empty)::before { content: attr(data-label); flex: 0 0 105px; color: #667386; font-size: 12px; font-weight: 700; }
+        td.account { max-width: none; }
+        td.actions { display: block; }
+        td.actions::before { display: block; margin-bottom: 8px; }
+        td .row-actions { flex: 1; justify-content: flex-end; }
+        td.actions .row-actions { justify-content: flex-start; }
+        td .override-input { max-width: 90px; }
+        td.empty { text-align: left; }
+      }
+      @media (max-width: 420px) { .quota-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <div>
+          <h1>Quản trị demo</h1>
+          <p class="subtle">Quota và lượt sử dụng · ngày UTC: <strong id="current-day">—</strong></p>
+        </div>
+        <a href="/">← Trở về chat</a>
+      </header>
+      <div id="notice" class="notice" role="status" aria-live="polite"></div>
+
+      <section class="cards" aria-label="Tổng quan hôm nay">
+        <article class="card"><div class="card-label">Lượt chat toàn demo</div><div id="total-chats" class="card-value">—</div></article>
+        <article class="card"><div class="card-label">Lượt chat tài khoản</div><div id="user-chats" class="card-value">—</div></article>
+        <article class="card"><div class="card-label">Lượt chat khách</div><div id="guest-chats" class="card-value">—</div></article>
+        <article class="card"><div class="card-label">Hội thoại mới toàn demo</div><div id="total-conversations" class="card-value">—</div></article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div><h2>Quota theo nhóm</h2><p>Áp dụng ngay khi lưu; tài khoản đã có quota riêng sẽ theo mức riêng.</p></div>
+        </div>
+        <form id="settings-form">
+          <div class="quota-grid">
+            <label>Chat mỗi khách/ngày<input name="guest_daily_chats" type="number" min="1" max="1000" required /></label>
+            <label>Chat mỗi tài khoản/ngày<input name="user_daily_chats" type="number" min="1" max="1000" required /></label>
+            <label>Chat toàn demo/ngày<input name="global_daily_chats" type="number" min="1" max="100000" required /></label>
+            <label>Hội thoại mới mỗi khách/ngày<input name="guest_daily_conversations" type="number" min="1" max="1000" required /></label>
+            <label>Hội thoại mới mỗi tài khoản/ngày<input name="user_daily_conversations" type="number" min="1" max="1000" required /></label>
+            <label>Hội thoại mới toàn demo/ngày<input name="global_daily_conversations" type="number" min="1" max="100000" required /></label>
+          </div>
+          <div class="form-actions"><button class="button primary" type="submit">Lưu quota</button></div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Tài khoản</h2><p>200 tài khoản đăng nhập gần nhất; owner được bảo vệ khỏi chỉnh quota riêng.</p></div></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Tài khoản</th><th>Role</th><th>Chat đã dùng</th><th>Hội thoại mới</th><th>Quota riêng/ngày</th><th>Thao tác</th></tr></thead>
+          <tbody id="users-body"><tr><td class="empty" colspan="6">Đang tải…</td></tr></tbody>
+        </table></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Khách dùng thử</h2><p>200 khách gần nhất trong ngày; mã ẩn danh gắn với trình duyệt có thể đổi khi xóa cookie.</p></div></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Mã khách</th><th>Chat đã dùng</th><th>Hội thoại mới</th><th>Hội thoại gần nhất</th><th>Thao tác</th></tr></thead>
+          <tbody id="guests-body"><tr><td class="empty" colspan="5">Đang tải…</td></tr></tbody>
+        </table></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Nhật ký quản trị</h2><p>30 thao tác gần nhất.</p></div></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Thời điểm</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
+          <tbody id="audit-body"><tr><td class="empty" colspan="4">Đang tải…</td></tr></tbody>
+        </table></div>
+      </section>
+      <p class="footnote">Quota tự sang ngày mới lúc 00:00 UTC. Reset lượt chỉ thay bộ đếm hôm nay, không xóa lịch sử chat hoặc tài liệu. Hạn mức toàn demo dùng chung cho khách và tài khoản.</p>
+    </main>
+    <script src="/static/admin.js" defer></script>
+  </body>
+</html>

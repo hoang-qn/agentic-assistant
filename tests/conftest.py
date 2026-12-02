@@ -3,6 +3,11 @@
 import pytest
 
 from app import agent
+from app.config import Settings
+
+# Test imports create the module-level ASGI app. Never load a developer's private
+# .env while collecting tests; individual tests provide their own settings.
+Settings.model_config["env_file"] = None
 
 
 @pytest.fixture

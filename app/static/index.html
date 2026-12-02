@@ -376,6 +376,8 @@
       .brand-note { margin-top: 2px; color: var(--ink-soft); font-size: 12px; }
 
       .topbar-actions { display: flex; align-items: center; gap: 12px; }
+      .admin-link { display: flex; min-height: 36px; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--accent); font-size: 13px; font-weight: 650; text-decoration: none; }
+      .admin-link[hidden] { display: none; }
 
       .mobile-menu-button {
         display: none;
@@ -1001,6 +1003,7 @@
         <button id="temporary-chat-button" class="new-chat-button temporary-chat-button" type="button" title="Cuộc trò chuyện này sẽ bị xóa khi tải lại trang">
           Cuộc trò chuyện tạm thời
         </button>
+        <a id="admin-link" class="admin-link" href="/admin" hidden>Quản trị demo</a>
         <section id="action-panel" class="action-panel" aria-label="Thao tác cần phê duyệt" hidden>
           <div class="sidebar-heading">Cần phê duyệt</div>
           <div id="action-list" class="document-list"></div>
@@ -1561,6 +1564,7 @@
         currentRole = profile.role || "guest";
         updateDemoNotice(currentRole);
         const button = document.querySelector("#account-button");
+        document.querySelector("#admin-link").hidden = profile.role !== "owner";
         button.hidden = false;
         button.textContent = profile.role === "guest" ? "Đăng nhập" : `${profile.email || "Tài khoản"} · ${profile.role === "owner" ? "Chủ" : "Người dùng"}`;
         const signedIn = profile.role !== "guest";
