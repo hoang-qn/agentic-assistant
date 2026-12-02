@@ -105,7 +105,7 @@ def test_request_id_reaches_tool_log_while_chat_streams(monkeypatch, caplog) -> 
     ("message", "tokens", "provider"),
     [
         ("Xin chào", ("Xin ", "chào!"), "cloud"),
-        ("Hello", ("Hello", " there!"), "local"),
+        ("Hello", ("Hello", " there!"), "cloud"),
     ],
 )
 def test_chat_stream_returns_sse_tokens(monkeypatch, message, tokens, provider, tmp_path) -> None:
@@ -294,16 +294,6 @@ def test_openai_errors_are_mapped_to_safe_messages(error_kind, expected_code) ->
     assert "secret provider detail" not in message
 
 
-def test_local_provider_error_messages_point_to_vllm_configuration() -> None:
-    request = httpx.Request("POST", "http://127.0.0.1:8001/v1/chat/completions")
-    error = APIConnectionError(request=request)
-
-    code, message = public_error(error, provider="local")
-
-    assert code == "local_unavailable"
-    assert "VLLM_BASE_URL" in message
-
-
 def test_chat_page_serves_the_single_page_interface() -> None:
     response = client_for().get("/")
 
@@ -313,7 +303,7 @@ def test_chat_page_serves_the_single_page_interface() -> None:
     assert 'id="stop-icon"' in response.text
     assert 'id="provider-select"' in response.text
     assert 'value="cloud"' in response.text
-    assert 'value="local"' in response.text
+    assert 'value="local"' not in response.text
     assert 'fetch("/api/chat/stream"' in response.text
     assert "AbortController" in response.text
     assert "activeController?.abort()" in response.text

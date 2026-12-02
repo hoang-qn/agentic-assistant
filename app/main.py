@@ -59,7 +59,7 @@ class ChatRequest(BaseModel):
     """One user message, its provider/model, and an optional retry of the latest turn."""
 
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
-    provider: Literal["cloud", "local", "gemini"] = "cloud"
+    provider: Literal["cloud", "gemini"] = "cloud"
     model: str | None = Field(default=None, min_length=1, max_length=120)
     conversation_id: str | None = Field(default=None, min_length=1, max_length=64)
     retry_last: bool = False
@@ -138,11 +138,6 @@ def public_error(error: Exception, provider: str = "cloud") -> tuple[str, str]:
             "Hãy cấu hình OPENAI_API_KEY trong file .env rồi khởi động lại ứng dụng.",
         )
     if isinstance(error, AuthenticationError):
-        if provider == "local":
-            return (
-                "invalid_local_api_key",
-                "vLLM từ chối khóa. Hãy kiểm tra VLLM_API_KEY và cấu hình server.",
-            )
         if provider == "gemini":
             return (
                 "invalid_gemini_api_key",
@@ -155,8 +150,6 @@ def public_error(error: Exception, provider: str = "cloud") -> tuple[str, str]:
     if isinstance(error, RateLimitError) or (
         isinstance(error, APIStatusError) and error.status_code == 429
     ):
-        if provider == "local":
-            return "local_busy", "vLLM đang bận hoặc giới hạn yêu cầu. Vui lòng thử lại sau."
         if provider == "gemini":
             return (
                 "gemini_rate_limited",
@@ -164,20 +157,10 @@ def public_error(error: Exception, provider: str = "cloud") -> tuple[str, str]:
             )
         return "rate_limited", "OpenAI đang giới hạn yêu cầu. Vui lòng đợi một chút rồi thử lại."
     if isinstance(error, APITimeoutError):
-        if provider == "local":
-            return (
-                "local_timeout",
-                "vLLM phản hồi quá thời gian chờ. Kiểm tra máy chạy model rồi thử lại.",
-            )
         if provider == "gemini":
             return "gemini_timeout", "Gemini phản hồi quá thời gian chờ. Vui lòng thử lại."
         return "timeout", "OpenAI phản hồi quá thời gian chờ. Vui lòng thử lại."
     if isinstance(error, APIConnectionError):
-        if provider == "local":
-            return (
-                "local_unavailable",
-                "Không kết nối được tới vLLM. Kiểm tra VLLM_BASE_URL và server.",
-            )
         if provider == "gemini":
             return (
                 "gemini_unavailable",
@@ -185,27 +168,9 @@ def public_error(error: Exception, provider: str = "cloud") -> tuple[str, str]:
             )
         return "network_error", "Không thể kết nối tới OpenAI. Hãy kiểm tra mạng rồi thử lại."
     if isinstance(error, APIStatusError) and error.status_code >= 500:
-        if provider == "local":
-            return "local_unavailable", "vLLM đang gặp sự cố. Kiểm tra server local rồi thử lại."
         if provider == "gemini":
             return "gemini_unavailable", "Gemini API đang gặp sự cố. Vui lòng thử lại sau."
         return "provider_unavailable", "Dịch vụ OpenAI đang gặp sự cố. Vui lòng thử lại sau."
-    if (
-        isinstance(error, APIStatusError)
-        and error.status_code == 400
-        and provider == "local"
-        and "maximum context length" in str(getattr(error, "body", error)).lower()
-    ):
-        return (
-            "local_context_limit",
-            "Lịch sử vượt giới hạn ngữ cảnh của vLLM. Hãy bắt đầu cuộc trò chuyện mới "
-            "hoặc giảm MAX_CONTEXT_MESSAGES trong file .env.",
-        )
-    if isinstance(error, APIStatusError) and provider == "local":
-        return (
-            "local_model_error",
-            "vLLM từ chối yêu cầu. Kiểm tra VLLM_MODEL và chat template của model đã serve.",
-        )
     if isinstance(error, APIStatusError) and provider == "gemini":
         return (
             "gemini_request_error",

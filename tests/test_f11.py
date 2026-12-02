@@ -316,7 +316,7 @@ async def test_new_conversation_receives_relevant_persisted_memory(monkeypatch, 
         async for event in agent.stream_conversation_response(
             "Explain the Transformer architecture.",
             settings,
-            "local",
+            "cloud",
             thread_id="different-conversation-thread",
             database_path=database,
             history=[],
@@ -347,7 +347,7 @@ async def test_agent_can_write_memory_only_when_current_turn_requests_it(
         async for _event in agent.stream_conversation_response(
             message,
             settings,
-            "local",
+            "cloud",
             thread_id=thread_id,
             database_path=database,
             history=[],

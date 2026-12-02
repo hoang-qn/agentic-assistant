@@ -179,7 +179,7 @@ def test_chat_stream_persists_turns_and_uses_conversation_thread(tmp_path, monke
             "/api/chat/stream",
             json={
                 "message": message,
-                "provider": "local",
+                "provider": "cloud",
                 "conversation_id": conversation["id"],
             },
         )
@@ -466,6 +466,11 @@ async def test_cancelled_stream_does_not_checkpoint_partial_turn(tmp_path, monke
                 closed.set()
 
     monkeypatch.setattr(agent, "build_chat_model", lambda *_args: BlockingModel())
+
+    async def select_no_tools(*_args, **_kwargs):
+        return [], True
+
+    monkeypatch.setattr(agent, "_select_tools_with_model", select_no_tools)
     stream = agent.stream_conversation_response(
         "Câu bị hủy",
         Settings(openai_api_key="test-key", database_path=str(database_path)),

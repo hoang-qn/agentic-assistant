@@ -1088,7 +1088,6 @@
               <select id="provider-select" class="provider-select" name="provider">
                 <option value="cloud">Cloud · OpenAI</option>
                 <option value="gemini" selected>Cloud · Gemini</option>
-                <option value="local">Local · vLLM</option>
               </select>
               <label class="sr-only" for="gemini-model-select">Chọn model Gemini</label>
               <select id="gemini-model-select" class="model-select" name="model" aria-label="Model Gemini" hidden></select>
@@ -1504,10 +1503,7 @@
       }
 
       function updateProviderHint() {
-        const hints = {
-          cloud: "Cloud: tin nhắn được gửi tới OpenAI.",
-          local: "Local: tin nhắn được gửi tới server vLLM đã cấu hình.",
-        };
+        const hints = { cloud: "Cloud: tin nhắn được gửi tới OpenAI." };
         geminiModelSelect.hidden = providerSelect.value !== "gemini";
         providerHint.hidden = demoMode || providerSelect.value === "gemini";
         providerHint.textContent = hints[providerSelect.value] || hints.cloud;

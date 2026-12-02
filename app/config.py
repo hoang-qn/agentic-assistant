@@ -63,9 +63,6 @@ class Settings(BaseSettings):
     github_task_repo: str | None = None
     openai_model: str = "gpt-5-nano"
     gemini_model: str = "gemini-3.8-flash"
-    vllm_base_url: str = "http://127.0.0.1:8001/v1"
-    vllm_api_key: SecretStr | None = None
-    vllm_model: str = "mlx-community/Qwen3-8B-4bit"
     temperature: float | None = Field(default=None, ge=0, le=2)
     llm_timeout_seconds: float = Field(default=60, gt=0)
     database_path: str = "data/app.db"
@@ -98,7 +95,7 @@ class Settings(BaseSettings):
     default_timezone: str = "Asia/Ho_Chi_Minh"
 
     @field_validator(
-        "openai_api_key", "gemini_api_key", "tavily_api_key", "vllm_api_key",
+        "openai_api_key", "gemini_api_key", "tavily_api_key",
         "github_token", "google_access_token", "google_client_secret",
         "google_refresh_token", "telegram_bot_token", "database_url", mode="before"
     )
@@ -107,11 +104,6 @@ class Settings(BaseSettings):
         if value is None or (isinstance(value, str) and not value.strip()):
             return None
         return value
-
-    @field_validator("vllm_base_url")
-    @classmethod
-    def normalize_vllm_base_url(cls, value: str) -> str:
-        return value.strip().rstrip("/")
 
     @field_validator("ocr_engine")
     @classmethod

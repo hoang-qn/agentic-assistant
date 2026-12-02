@@ -431,7 +431,7 @@ class MissingGeminiAPIKeyError(RuntimeError):
     """Raised when Gemini is selected without a Gemini API key."""
 
 
-Provider = Literal["cloud", "local", "gemini"]
+Provider = Literal["cloud", "gemini"]
 _GEMINI_SIGNATURES_KEY = "__gemini_function_call_thought_signatures__"
 
 
@@ -529,10 +529,6 @@ class GeminiChatOpenAI(ChatOpenAI):
                     tool_call["extra_content"] = {"google": {"thought_signature": signature}}
         return payload
 
-# Keep local-provider context bounded to leave room for the system prompt and tool schemas.
-LOCAL_CONTEXT_MESSAGE_LIMIT = 6
-LOCAL_CONTEXT_CHAR_LIMIT = 1_600
-LOCAL_SUMMARY_CHAR_LIMIT = 600
 MAX_CITATION_SOURCES_PER_TURN = 5
 logger = logging.getLogger("agentic_assistant.tools")
 
@@ -840,7 +836,7 @@ def build_chat_model(
     provider: Provider = "cloud",
     model_name: str | None = None,
 ) -> ChatOpenAI:
-    """Create a cloud or local OpenAI-compatible chat model."""
+    """Create a supported cloud chat model."""
 
     if provider == "cloud":
         if settings.openai_api_key is None:
@@ -862,18 +858,6 @@ def build_chat_model(
             # Gemini can return transient 503s during capacity spikes. Let the
             # OpenAI-compatible client retry with exponential backoff.
             "max_retries": 2,
-            "stream_usage": False,
-        }
-    else:
-        local_key = (
-            settings.vllm_api_key.get_secret_value() if settings.vllm_api_key else "local-vllm"
-        )
-        options = {
-            "api_key": local_key,
-            "base_url": settings.vllm_base_url,
-            "model": settings.vllm_model,
-            "timeout": settings.llm_timeout_seconds,
-            "max_retries": 0,
             "stream_usage": False,
         }
     if settings.temperature is not None:
@@ -960,11 +944,6 @@ def _trim_messages(messages: list[Any], max_messages: int, max_chars: int) -> li
 
 
 def _context_limits(settings: Settings, provider: Provider) -> tuple[int, int]:
-    if provider == "local":
-        return (
-            min(settings.max_context_messages, LOCAL_CONTEXT_MESSAGE_LIMIT),
-            min(settings.max_context_chars, LOCAL_CONTEXT_CHAR_LIMIT),
-        )
     return settings.max_context_messages, settings.max_context_chars
 
 
@@ -1092,7 +1071,7 @@ async def summarize_history_if_needed(
         except StopIteration:
             next_index = 0
     recent_history = complete_history[next_index:]
-    summary_cap = LOCAL_SUMMARY_CHAR_LIMIT if provider == "local" else 1_500
+    summary_cap = 1_500
     summary = existing_summary[:summary_cap]
     compact_message_limit = max(
         2, math.ceil(context_message_limit * settings.context_compact_threshold) - 1
@@ -1247,9 +1226,7 @@ async def stream_conversation_response(
     if requires_collaboration:
         yield AgentStreamEvent("tool", {"name": "research_and_knowledge", "status": "started"})
         subagent_results = await run_collaboration(message, settings)
-        mandatory_search_content, combined_sources = aggregate_evidence(
-            subagent_results, 400 if provider == "local" else 1500
-        )
+        mandatory_search_content, combined_sources = aggregate_evidence(subagent_results, 1_500)
         mandatory_search_sources = combined_sources
         if combined_sources:
             yield AgentStreamEvent("sources", {"sources": combined_sources})
@@ -1267,9 +1244,7 @@ async def stream_conversation_response(
         yield AgentStreamEvent("tool", {"name": "web_research", "status": "started"})
         report = await conduct_research(message, settings)
         if report.sources:
-            mandatory_search_content = report.evidence_prompt(
-                250 if provider == "local" else 1800
-            )
+            mandatory_search_content = report.evidence_prompt(1_800)
             mandatory_search_sources = [
                 {"citation_number": index, **source}
                 for index, source in enumerate(report.sources, 1)
@@ -1610,7 +1585,7 @@ async def stream_conversation_response(
             )
 
     context_message_limit, context_char_budget = _context_limits(settings, provider)
-    prompt_summary = summary[:LOCAL_SUMMARY_CHAR_LIMIT] if provider == "local" else summary
+    prompt_summary = summary
     prompt = SYSTEM_PROMPT
     if settings.demo_mode:
         prompt += (

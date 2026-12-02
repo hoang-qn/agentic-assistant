@@ -85,7 +85,7 @@ def test_demo_isolates_visitors_and_blocks_mutations(monkeypatch, tmp_path) -> N
         ).status_code == 404
         assert first.post(
             "/api/chat/stream", json={"message": "Hello", "provider": "local"}
-        ).status_code == 403
+        ).status_code == 422
         assert first.post(
             "/api/chat/stream",
             json={"message": "Hello", "provider": "gemini", "conversation_id": conversation_id},

@@ -291,6 +291,7 @@ class SearchSelectingModel(BaseChatModel):
                 ],
             ),
             AIMessage(content="Đây là kết quả đã kiểm chứng [1]."),
+            AIMessage(content="Agentic RAG kết hợp truy xuất tài liệu với sinh câu trả lời [1]."),
         ]
 
     @property
@@ -476,7 +477,7 @@ def test_chat_stream_sends_and_persists_sources_for_history(tmp_path, monkeypatc
         "/api/chat/stream",
         json={
             "message": "Tìm về Agentic RAG",
-            "provider": "local",
+            "provider": "cloud",
             "conversation_id": conversation["id"],
         },
     )

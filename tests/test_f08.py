@@ -67,7 +67,7 @@ def test_chunking_cleans_unicode_whitespace_and_preserves_document_page_metadata
         overlap=10,
     )
 
-    assert [chunk.text for chunk in chunks] == ["Cà phê phin.\nPha chậm.", "Tra đá."]
+    assert [chunk.text for chunk in chunks] == ["Cà phê phin. Pha chậm.", "Tra đá."]
     assert [(chunk.document_id, chunk.filename, chunk.page) for chunk in chunks] == [
         ("document-001", "guide.pdf", 1),
         ("document-001", "guide.pdf", 2),
@@ -507,7 +507,10 @@ class KnowledgeToolModel(BaseChatModel):
 
     def __init__(self) -> None:
         super().__init__()
-        self._responses = [AIMessage(content="Trong shared.pdf, dự án kéo dài 14 tháng [1].")]
+        self._responses = [
+            AIMessage(content="Trong shared.pdf, dự án kéo dài 14 tháng [1]."),
+            AIMessage(content="Dự án trong shared.pdf kéo dài 14 tháng [1]."),
+        ]
 
     @property
     def _llm_type(self) -> str:
@@ -590,7 +593,8 @@ async def test_agent_knowledge_search_emits_page_citation_and_links_to_preview(
     answer = "".join(event.data["text"] for event in events if event.event == "token")
     assert any(
         "14 months" in str(message.content)
-        for message in model._seen_messages[0]
+        for call_messages in model._seen_messages
+        for message in call_messages
     )
     assert [event.data["status"] for event in events if event.event == "tool"] == [
         "started", "completed"

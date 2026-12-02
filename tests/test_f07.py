@@ -137,7 +137,13 @@ def test_extraction_rejects_invalid_content_and_mime(filename, data, media_type,
     assert raised.value.code == code
 
 
-def test_pdf_without_extractable_text_reports_ocr_requirement() -> None:
+def test_pdf_without_extractable_text_reports_ocr_requirement(monkeypatch) -> None:
+    monkeypatch.setattr(
+        documents,
+        "_render_pdf_page_for_ocr",
+        lambda *_args: documents.Image.new("RGB", (32, 32), "white"),
+    )
+    monkeypatch.setattr(documents, "_ocr_image", lambda _image: "")
     with pytest.raises(DocumentProcessingError) as raised:
         extract_document("scan.pdf", make_pdf("   "))
     assert raised.value.code == "pdf_no_text"

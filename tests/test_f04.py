@@ -417,6 +417,7 @@ class SearchThenFetchModel(BaseChatModel):
                 ],
             ),
             AIMessage(content="Bài viết mô tả kiến trúc retrieval nhiều bước [1]."),
+            AIMessage(content="Bài viết đề xuất kiến trúc retrieval nhiều bước [1]."),
         ]
 
     @property
