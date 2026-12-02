@@ -332,6 +332,30 @@ async def test_router_replaces_document_search_with_web_for_changing_fact() -> N
 
 
 @pytest.mark.asyncio
+async def test_router_replaces_irrelevant_rag_with_datetime_tool() -> None:
+    model = RouterModel([
+        '{"action":"use_tools","tools":["search_knowledge_base"],'
+        '"plan":"Tra cứu tài liệu.","clarification_question":null}',
+        '{"tools":["datetime_tool"]}',
+    ])
+    tools = [
+        SimpleNamespace(name="search_knowledge_base", description="Search uploaded files."),
+        SimpleNamespace(
+            name="datetime_tool", description="Get current local time and convert timezones."
+        ),
+    ]
+
+    selected, routed, plan = await _select_tools_with_model(
+        model, "Bây giờ là mấy giờ?", tools, [], allow_memory_write=False
+    )
+
+    assert routed is True
+    assert [tool.name for tool in selected] == ["datetime_tool"]
+    assert plan.source == "route_reviewed"
+    assert '"datetime_tool"' in model.seen[1][1][1]
+
+
+@pytest.mark.asyncio
 async def test_router_replaces_web_with_document_search_for_file_question() -> None:
     model = RouterModel([
         '{"action":"use_tools","tools":["web_search"],'
@@ -400,7 +424,7 @@ async def test_route_review_preserves_non_evidence_tool() -> None:
     model = RouterModel([
         '{"action":"use_tools","tools":["calculator","search_knowledge_base"],'
         '"plan":"Tính và tra cứu.","clarification_question":null}',
-        '{"tools":["web_search"]}',
+        '{"tools":["calculator","web_search"]}',
     ])
     tools = [
         SimpleNamespace(name="calculator", description="Evaluate arithmetic."),
@@ -415,7 +439,7 @@ async def test_route_review_preserves_non_evidence_tool() -> None:
     assert routed is True
     assert [tool.name for tool in selected] == ["calculator", "web_search"]
     assert plan.source == "route_reviewed"
-    assert "calculator" not in model.seen[1][1][1].split("Available evidence tools:")[1]
+    assert "calculator" in model.seen[1][1][1].split("Available read-only tools:")[1]
 
 
 @pytest.mark.asyncio
@@ -437,6 +461,52 @@ async def test_route_review_cannot_add_non_evidence_action() -> None:
     assert routed is True
     assert [tool.name for tool in selected] == ["web_search"]
     assert plan.source == "model"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("review", [
+    '{"tools":["search_knowledge_base"]}',
+    '{"tools":["unknown_tool"]}',
+])
+async def test_explicit_web_request_cannot_be_routed_to_rag(review) -> None:
+    model = RouterModel([
+        '{"action":"use_tools","tools":["search_knowledge_base"],'
+        '"plan":"Tìm tài liệu.","clarification_question":null}',
+        review,
+    ])
+    tools = [
+        SimpleNamespace(name="search_knowledge_base", description="Search uploaded files."),
+        SimpleNamespace(name="web_search", description="Search current public web pages."),
+    ]
+
+    selected, routed, plan = await _select_tools_with_model(
+        model,
+        "Tìm kiếm trên web giá vàng SJC ngày hôm nay là bao nhiêu",
+        tools, [], allow_memory_write=False,
+    )
+
+    assert routed is True
+    assert [tool.name for tool in selected] == ["web_search"]
+    assert plan.source == "explicit_source_request"
+
+
+@pytest.mark.asyncio
+async def test_explicit_web_request_survives_router_failure() -> None:
+    model = RouterModel("not valid JSON")
+    tools = [
+        SimpleNamespace(name="search_knowledge_base", description="Search uploaded files."),
+        SimpleNamespace(name="web_search", description="Search current public web pages."),
+    ]
+
+    selected, routed, plan = await _select_tools_with_model(
+        model,
+        "Tìm trên web giá vàng SJC hôm nay",
+        tools, [], allow_memory_write=False,
+    )
+
+    assert routed is False
+    assert [tool.name for tool in selected] == ["web_search"]
+    assert plan.source == "explicit_source_request"
 
 
 class RoutedConversationModel(BaseChatModel):

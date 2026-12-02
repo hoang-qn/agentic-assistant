@@ -289,6 +289,7 @@ async def _select_tools_with_model(
             "save_user_memory", "forget_user_memory"
         }
     ]
+    explicit_source = _explicit_source_request(message)
     if not candidates:
         return [], True, ToolRoutePlan("answer", "Không cần công cụ.")
     recent_turns = [
@@ -322,8 +323,11 @@ async def _select_tools_with_model(
             "or more tools, or ask one concise clarification question. Choose tools by matching "
             "the user's goal and conversation context to each tool's capabilities, inputs, and "
             "outputs; do not rely on exact words or fixed intent categories. Use prior turns only "
-            "to resolve references. Current or changing facts should use a tool that provides "
-            "fresh external data when available. Questions about user files or the built-in demo "
+            "to resolve references. Use datetime_tool for current local time/date, timezone "
+            "conversion, date differences, or calendar arithmetic; these do not need web or RAG. "
+            "Fresh public facts should use a tool that provides current external data "
+            "when available. "
+            "Questions about user files or the built-in demo "
             "knowledge collection should use document retrieval; web results are not a substitute. "
             "Use list_uploaded_documents only for questions asking which files exist, their "
             "numbers, or indexing status. For file contents, choose search_knowledge_base or "
@@ -391,16 +395,37 @@ async def _select_tools_with_model(
             in set(names)
         ]
         if action == "clarify":
+            if explicit_source:
+                selected_names = _tools_for_explicit_source(explicit_source, candidates)
+                if selected_names:
+                    return selected_names, True, ToolRoutePlan(
+                        "use_tools", "Dùng nguồn bạn đã yêu cầu.",
+                        source="explicit_source_request",
+                    )
             return [], True, ToolRoutePlan(
                 "clarify", plan, True, clarification_question
             )
         if action == "answer":
+            if explicit_source:
+                selected_names = _tools_for_explicit_source(explicit_source, candidates)
+                if selected_names:
+                    return selected_names, True, ToolRoutePlan(
+                        "use_tools", "Dùng nguồn bạn đã yêu cầu.",
+                        source="explicit_source_request",
+                    )
             return [], True, ToolRoutePlan("answer", plan or "Trả lời trực tiếp.")
         reviewed_names = await _review_retrieval_route(
             model, message, history, catalog, names, max_tool_selections
         )
         if reviewed_names is not None and reviewed_names != names:
             names = reviewed_names
+            if explicit_source:
+                preferred = _tools_for_explicit_source(explicit_source, candidates)
+                if preferred:
+                    return preferred, True, ToolRoutePlan(
+                        "use_tools", "Dùng nguồn bạn đã yêu cầu.",
+                        source="explicit_source_request",
+                    )
             # The reviewer may replace the first model's tool with another registered tool.
             selected = [
                 item for item in candidates
@@ -408,12 +433,28 @@ async def _select_tools_with_model(
                 in set(names)
             ]
             if not names:
+                preferred = (
+                    _tools_for_explicit_source(explicit_source, candidates)
+                    if explicit_source else []
+                )
+                if preferred:
+                    return preferred, True, ToolRoutePlan(
+                        "use_tools", "Dùng nguồn bạn đã yêu cầu.",
+                        source="explicit_source_request",
+                    )
                 return [], True, ToolRoutePlan(
                     "answer", "Trả lời trực tiếp.", source="route_reviewed",
                 )
             return selected, True, ToolRoutePlan(
                 "use_tools", "Tra cứu bằng công cụ phù hợp.", source="route_reviewed",
             )
+        if explicit_source:
+            preferred = _tools_for_explicit_source(explicit_source, candidates)
+            if preferred:
+                return preferred, True, ToolRoutePlan(
+                    "use_tools", "Dùng nguồn bạn đã yêu cầu.",
+                    source="explicit_source_request",
+                )
         return selected, True, ToolRoutePlan("use_tools", plan or "Dùng công cụ phù hợp.")
     except Exception as error:
         log_event(
@@ -426,11 +467,55 @@ async def _select_tools_with_model(
         # Router output is only a planning aid. If it fails, let the main model
         # answer normally and choose from the available tools instead of blocking
         # an otherwise clear request with a clarification prompt.
-        return candidates, False, ToolRoutePlan(
-            "use_tools",
-            "Để trợ lý xử lý yêu cầu và chọn công cụ nếu cần.",
-            source="router_fallback",
+        fallback_tools = (
+            _tools_for_explicit_source(explicit_source, candidates)
+            if explicit_source else candidates
         )
+        return fallback_tools, False, ToolRoutePlan(
+            "use_tools" if fallback_tools else "answer",
+            "Dùng nguồn bạn đã yêu cầu." if explicit_source else
+            "Để trợ lý xử lý yêu cầu và chọn công cụ nếu cần.",
+            source="explicit_source_request" if explicit_source else "router_fallback",
+        )
+
+
+def _explicit_source_request(message: str) -> str | None:
+    """Recognize a user-stated source preference, not a general topic keyword."""
+
+    normalized = " ".join(message.casefold().split())
+    asks_web = bool(re.search(
+        r"\b(?:trên web|trên mạng|internet|website|web search|search web|"
+        r"tìm kiếm trên web|tra cứu trên web|tìm trên web)\b", normalized
+    ))
+    asks_documents = bool(re.search(
+        r"\b(?:trong tài liệu|từ tài liệu|file tôi|tệp tôi|tài liệu đã tải|"
+        r"uploaded document|uploaded file|my document|my file)\b", normalized
+    ))
+    if asks_web and asks_documents:
+        return "both"
+    if asks_web:
+        return "web"
+    if asks_documents:
+        return "documents"
+    return None
+
+
+def _tools_for_explicit_source(source: str, candidates: list[Any]) -> list[Any]:
+    """Limit a route to the evidence source explicitly requested by the user."""
+
+    allowed_names = {
+        "web": {"web_search", "web_fetch"},
+        "documents": {
+            "search_knowledge_base", "read_uploaded_document", "list_uploaded_documents",
+        },
+        "both": {
+            "web_search", "web_fetch", "search_knowledge_base", "read_uploaded_document",
+        },
+    }.get(source, set())
+    return [
+        item for item in candidates
+        if (getattr(item, "name", None) or getattr(item, "__name__", "")) in allowed_names
+    ]
 
 
 async def _review_retrieval_route(
@@ -441,20 +526,31 @@ async def _review_retrieval_route(
     selected_names: list[str],
     max_tool_selections: int,
 ) -> list[str] | None:
-    """Review evidence-source choices without imposing keyword routing rules."""
+    """Review a retrieval route against other safe, read-only tool capabilities."""
 
-    evidence_tool_names = {
+    reviewable_tool_names = {
+        "calculator", "simple_interest", "datetime_tool",
         "web_search", "web_fetch", "search_knowledge_base",
         "read_uploaded_document", "list_uploaded_documents",
-        "weather_lookup", "currency_convert",
+        "weather_lookup", "currency_convert", "github_search", "github_releases",
+        "gmail_search", "gmail_read", "calendar_events", "task_list",
     }
-    selected_evidence = [name for name in selected_names if name in evidence_tool_names]
-    if not selected_evidence:
+    selected_reviewable = [
+        name for name in selected_names if name in reviewable_tool_names
+    ]
+    if not any(
+        name in {
+            "web_search", "web_fetch", "search_knowledge_base",
+            "read_uploaded_document", "list_uploaded_documents",
+            "weather_lookup", "currency_convert",
+        }
+        for name in selected_reviewable
+    ):
         return None
-    other_names = [name for name in selected_names if name not in evidence_tool_names]
-    evidence_catalog = [
+    preserved_names = [name for name in selected_names if name not in reviewable_tool_names]
+    review_catalog = [
         {"name": entry["name"], "description": entry["description"][:220]}
-        for entry in catalog if entry["name"] in evidence_tool_names
+        for entry in catalog if entry["name"] in reviewable_tool_names
     ]
 
     recent_turns = [
@@ -466,15 +562,19 @@ async def _review_retrieval_route(
         response = await model.bind(max_tokens=120, temperature=0).ainvoke([
             (
                 "system",
-                "Independently check whether the proposed retrieval tools can answer the "
-                "latest user's goal. Decide from meaning and context, not keywords. The "
-                "assistant's own capabilities and ordinary conversation need no retrieval. "
-                "Current public facts need fresh external data; uploaded-file contents and "
-                "the demo collection need document evidence; file inventory needs the list "
-                "tool. A comparison may need both sources. Review only evidence-gathering "
-                "tools; non-evidence tools from the first plan will be preserved separately. "
-                "Select only available evidence tool names, or an empty list if none is "
-                "needed. "
+                "Independently check whether the proposed tools fit the user's actual goal. "
+                "Compare their descriptions and inputs with the complete request and recent "
+                "context; do not route by keyword or assume every question needs retrieval. "
+                "You may replace an irrelevant retrieval choice with any better matching "
+                "read-only tool from the provided catalog, including calculation, date/time, "
+                "web, document, weather, currency, GitHub, email/calendar lookup, or task "
+                "listing. Current time questions need the date/time capability; uploaded-file "
+                "contents need document evidence; public changing facts need fresh external "
+                "data. Preserve the already-selected tools that are outside this review. "
+                "Never select tools that send, create, update, delete, save memory, or perform "
+                "browser actions. Return the complete replacement set from the provided "
+                "read-only catalog, or an empty list when no reviewed tool is needed. "
+                "Questions about the assistant's own capabilities need no retrieval. "
                 "Use earlier turns only to resolve references. Return JSON only with the "
                 'shape {"tools":["exact_tool_name"]}. Never provide reasoning.',
             ),
@@ -482,23 +582,23 @@ async def _review_retrieval_route(
                 "human",
                 f"Recent conversation:\n{chr(10).join(recent_turns) or '(none)'}\n\n"
                 f"Latest user message:\n{message}\n\nProposed tools: "
-                f"{json.dumps(selected_evidence, ensure_ascii=False)}\n\n"
-                "Available evidence tools: "
-                f"{json.dumps(evidence_catalog, ensure_ascii=False, separators=(',', ':'))}"
+                f"{json.dumps(selected_reviewable, ensure_ascii=False)}\n\n"
+                "Available read-only tools: "
+                f"{json.dumps(review_catalog, ensure_ascii=False, separators=(',', ':'))}"
                 "\n\nSelect at most "
-                f"{max_tool_selections - len(other_names)} evidence tools.",
+                f"{max_tool_selections - len(preserved_names)} tools.",
             ),
         ])
         verdict = json.loads(_message_text(response).strip())
         names = verdict.get("tools") if isinstance(verdict, dict) else None
-        valid_names = {entry["name"] for entry in evidence_catalog}
+        valid_names = {entry["name"] for entry in review_catalog}
         if (
             isinstance(names, list)
-            and len(names) <= max_tool_selections - len(other_names)
+            and len(names) + len(preserved_names) <= max_tool_selections
             and len(names) == len(set(names))
             and all(isinstance(name, str) and name in valid_names for name in names)
         ):
-            return [*other_names, *names]
+            return [*preserved_names, *names]
     except Exception as error:
         log_event(
             logger, logging.WARNING, "agent.retrieval_route_review",
