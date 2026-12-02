@@ -88,7 +88,7 @@ async def test_router_can_choose_configured_mcp_tool_from_natural_language() -> 
 
 
 @pytest.mark.asyncio
-async def test_router_does_not_use_keyword_fallback_when_plan_is_invalid() -> None:
+async def test_router_falls_back_to_main_model_when_plan_is_invalid() -> None:
     model = RouterModel(
         '{"action":"use_tools","tools":["invented_tool"],"plan":"Tính.",'
         '"clarification_question":null}'
@@ -100,10 +100,10 @@ async def test_router_does_not_use_keyword_fallback_when_plan_is_invalid() -> No
     )
 
     assert routed is False
-    assert selected == []
-    assert plan.action == "clarify"
-    assert plan.needs_clarification is True
-    assert plan.source == "invalid_plan"
+    assert [item.name for item in selected] == ["calculator"]
+    assert plan.action == "use_tools"
+    assert plan.needs_clarification is False
+    assert plan.source == "router_fallback"
 
 
 @pytest.mark.asyncio

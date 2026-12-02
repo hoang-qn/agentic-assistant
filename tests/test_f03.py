@@ -168,6 +168,28 @@ async def test_search_tavily_sends_auth_filters_and_normalizes_response() -> Non
     assert len(result["sources"]) == 1
 
 
+@pytest.mark.asyncio
+async def test_current_price_search_uses_recent_news_without_exact_day_filter() -> None:
+    captured: dict[str, Any] = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"results": []})
+
+    await search_tavily(
+        WebSearchArguments(query="giá vàng hôm nay là bao nhiêu"),
+        api_key="key",
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert captured["body"]["query"] == "giá vàng hôm nay là bao nhiêu"
+    assert captured["body"]["topic"] == "news"
+    assert captured["body"]["time_range"] == "week"
+    assert captured["body"]["filter_by_published_date"] is False
+    assert "start_date" not in captured["body"]
+    assert "end_date" not in captured["body"]
+
+
 @pytest.mark.parametrize(
     ("status", "code"),
     [

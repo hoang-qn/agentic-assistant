@@ -5,10 +5,9 @@ from __future__ import annotations
 import json
 import math
 import re
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Literal
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
 
 import httpx
 from langchain_core.tools import tool
@@ -237,18 +236,16 @@ async def search_tavily(
 ) -> dict[str, Any]:
     """Call Tavily Search and normalize its response without exposing provider details."""
 
-    required_published_date = None
     if _SAME_DAY_PRICE_QUERY.search(arguments.query):
-        from app.config import get_settings
-
-        local_today = datetime.now(ZoneInfo(get_settings().default_timezone)).date()
-        required_published_date = local_today
+        # Exact-day publication filtering drops continuously updated price pages and
+        # articles whose publication timestamp is not today's date. Prefer recent
+        # reporting, retain its source date, and let synthesis state that date clearly.
         arguments = arguments.model_copy(update={
             "topic": "news",
-            "time_range": None,
-            "start_date": local_today.isoformat(),
-            "end_date": local_today.isoformat(),
-            "filter_by_published_date": True,
+            "time_range": "week",
+            "start_date": None,
+            "end_date": None,
+            "filter_by_published_date": False,
         })
 
     body: dict[str, Any] = {
@@ -299,7 +296,6 @@ async def search_tavily(
         arguments.query,
         arguments.topic,
         arguments.max_results,
-        required_published_date=required_published_date,
     )
 
 

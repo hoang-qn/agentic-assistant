@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import re
+import sqlite3
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -390,14 +391,21 @@ async def _select_tools_with_model(
         if action == "answer":
             return [], True, ToolRoutePlan("answer", plan or "Trả lời trực tiếp.")
         return selected, True, ToolRoutePlan("use_tools", plan or "Dùng công cụ phù hợp.")
-    except Exception:
-        question = (
-            "Mình chưa chọn được công cụ phù hợp cho yêu cầu này. Bạn mô tả rõ hơn kết quả "
-            "muốn nhận được nhé."
+    except Exception as error:
+        log_event(
+            logger,
+            logging.WARNING,
+            "agent.router",
+            status="fallback",
+            error_type=type(error).__name__,
         )
-        return [], False, ToolRoutePlan(
-            "clarify", "Cần làm rõ yêu cầu trước khi chọn công cụ.", True, question,
-            source="invalid_plan",
+        # Router output is only a planning aid. If it fails, let the main model
+        # answer normally and choose from the available tools instead of blocking
+        # an otherwise clear request with a clarification prompt.
+        return candidates, False, ToolRoutePlan(
+            "use_tools",
+            "Để trợ lý xử lý yêu cầu và chọn công cụ nếu cần.",
+            source="router_fallback",
         )
 
 
@@ -823,10 +831,24 @@ class ToolExecutionMiddleware(AgentMiddleware):
                     "tool_timeout",
                     "The tool exceeded its configured time limit. Do not assume it succeeded.",
                 )
-            except Exception:
+            except Exception as error:
                 final_error = (
                     "tool_execution_failed",
                     "The tool failed to execute. Do not assume it succeeded.",
+                )
+                error_attributes: dict[str, Any] = {
+                    "error_type": type(error).__name__,
+                }
+                # SQLite errors are useful for diagnosing the local document store,
+                # and their messages do not contain user prompts or document contents.
+                if isinstance(error, sqlite3.Error):
+                    error_attributes["error_detail"] = str(error)[:300]
+                log_event(
+                    logger,
+                    logging.WARNING,
+                    "agent.tool.exception",
+                    tool=name,
+                    **error_attributes,
                 )
             finally:
                 reset_settings_context(settings_token)
