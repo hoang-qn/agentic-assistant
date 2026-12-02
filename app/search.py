@@ -23,6 +23,15 @@ _SAME_DAY_PRICE_QUERY = re.compile(
     r"(?=.*(?:hôm nay|today|hiện tại|bây giờ|current|right now))"
 )
 
+
+def query_for_user_request(proposed_query: str, user_request: str) -> str:
+    """Keep the user's live-price intent when a model-generated query drops it."""
+
+    if _SAME_DAY_PRICE_QUERY.search(user_request):
+        return user_request.strip()[:500]
+    return proposed_query
+
+
 SearchTopic = Literal["general", "news"]
 SearchTimeRange = Literal["day", "week", "month", "year"]
 

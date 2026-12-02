@@ -555,8 +555,9 @@ def _tool_error_message(*, name: str, call_id: str, code: str, message: str) -> 
 class ToolExecutionMiddleware(AgentMiddleware):
     """Enforce a per-turn call budget and timeout around registered tools."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, user_message: str = "") -> None:
         self.settings = settings
+        self.user_message = user_message
         self.max_tool_calls = settings.max_tool_calls
         self.timeout_seconds = settings.tool_timeout_seconds
         self.max_retries = settings.tool_max_retries
@@ -753,6 +754,20 @@ class ToolExecutionMiddleware(AgentMiddleware):
                 code="tool_not_in_route_plan",
                 message="This tool was not selected in the validated route plan and was not run.",
             )
+        if name == "web_search" and self.user_message:
+            from app.search import query_for_user_request
+
+            proposed_args = tool_call.get("args")
+            if isinstance(proposed_args, dict):
+                corrected_query = query_for_user_request(
+                    str(proposed_args.get("query", "")), self.user_message
+                )
+                if corrected_query != proposed_args.get("query"):
+                    corrected_call = {
+                        **tool_call,
+                        "args": {**proposed_args, "query": corrected_query},
+                    }
+                    request = request.override(tool_call=corrected_call)
         async with self._lock:
             if self._calls >= self.max_tool_calls:
                 allowed = False
@@ -1179,7 +1194,7 @@ async def stream_conversation_response(
         MemoryRepository(database_path).search_relevant, message,
     )
     model = build_chat_model(settings, provider, model_name)
-    middleware = ToolExecutionMiddleware(settings)
+    middleware = ToolExecutionMiddleware(settings, user_message=message)
     from app.collaboration import aggregate_evidence, run_collaboration
 
     # Workflow shortcuts remain available as explicit slash commands. Ordinary

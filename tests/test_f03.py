@@ -70,6 +70,17 @@ def test_search_arguments_normalize_query_and_domain_filters() -> None:
     assert parsed.max_results == 3
 
 
+def test_live_price_search_keeps_the_original_request_and_its_freshness_intent() -> None:
+    user_request = "giá vàng hôm nay là bao nhiêu"
+
+    assert search.query_for_user_request(
+        "hồ sơ TS Ngô Khắc Hoàng", user_request
+    ) == user_request
+    assert search.query_for_user_request(
+        "Agentic RAG overview", "What is Agentic RAG?"
+    ) == "Agentic RAG overview"
+
+
 def test_response_normalization_deduplicates_and_rejects_unsafe_urls() -> None:
     normalized = search.normalize_search_response(SEARCH_RESULTS, "Agentic RAG", "news", 5)
 
