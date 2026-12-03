@@ -1,0 +1,7191 @@
+{
+  "benchmark": {
+    "dataset_sha256": "4010594f9fb846e23f7ede6269eff33ed4c0387f7a4279e1e32df49b40dc849a",
+    "case_count": 60,
+    "document_count": 6,
+    "page_count": 12,
+    "categories": {
+      "single": 24,
+      "multi": 12,
+      "cross_language": 12,
+      "unanswerable": 12
+    },
+    "holdout_count": 12,
+    "holdout_categories": {
+      "single": 3,
+      "multi": 3,
+      "cross_language": 3,
+      "unanswerable": 3
+    },
+    "split": "all",
+    "methods": "base",
+    "evaluated_cases": 60
+  },
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "reranker_model": "BAAI/bge-reranker-v2-m3-int8",
+  "relevance_threshold": 0.55,
+  "rerank_score_margin": 0.5,
+  "metrics_note": "answer_evidence_coverage checks fixed expected phrases in retrieved chunks; it is a retrieval support proxy, not an LLM faithfulness judgment.",
+  "dense": {
+    "metrics": {
+      "recall_at_1": 0.7812,
+      "recall_at_3": 0.9375,
+      "recall_at_5": 0.9479,
+      "mrr": 0.9375,
+      "answer_evidence_coverage": 0.9385,
+      "abstention_accuracy": 0.75,
+      "search_latency_mean_ms": 4.66,
+      "search_latency_p95_ms": 5.85,
+      "citation_precision_at_1": 0.8958,
+      "citation_precision_at_3": 0.3819,
+      "citation_precision_at_5": 0.2333
+    },
+    "cases": [
+      {
+        "name": "leave_days",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.8561877012252808,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5467522144317627,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.489487886428833,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4201076030731201,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.36227136850357056,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "leave_notice",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6048906445503235,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.6034098267555237,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.46072137355804443,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.40076446533203125,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.38050609827041626,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "remote_frequency",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.7017714381217957,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4197552800178528,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3953869342803955,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3809053897857666,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3698670268058777,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "remote_security",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.613686740398407,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2858678102493286,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2709616422653198,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23715126514434814,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23625636100769043,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "p1_ack",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6298019886016846,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4107598066329956,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.35078418254852295,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.34224438667297363,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.33427953720092773,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "p1_channel",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6725178360939026,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3497496247291565,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3286152482032776,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2707778215408325,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.22952014207839966,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "secret_rotation",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.545095682144165,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3549010753631592,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.21536189317703247,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2005702257156372,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.19352740049362183,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "leaver_revoke",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6610569953918457,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5636842250823975,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.45284581184387207,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4136614203453064,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.34648823738098145,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 2,
+        "evidence_supported": true
+      },
+      {
+        "name": "first_laptop",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6412549018859863,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.37219488620758057,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.33658432960510254,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3286594748497009,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.321191668510437,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "new_hire_mentor",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4957517385482788,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3364131450653076,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26006728410720825,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.21364718675613403,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.16466045379638672,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "review_schedule",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5218597054481506,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3299716114997864,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.27920812368392944,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.25386857986450195,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2359420657157898,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "return_equipment",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6961499452590942,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4953089952468872,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4716618061065674,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.41873395442962646,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3495640158653259,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "meal_allowance",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6621525287628174,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.41987133026123047,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2547757625579834,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2478124499320984,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.13544559478759766,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "hotel_limit",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5430166721343994,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17317664623260498,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.16403019428253174,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.14873087406158447,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.14666026830673218,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "claim_deadline",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6332888603210449,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.29467058181762695,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2841116189956665,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2764625549316406,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26438581943511963,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "payment_dates",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6122878193855286,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.35474252700805664,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3524174690246582,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31482505798339844,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.29237884283065796,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "ocr_inputs",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.3332937955856323,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2931027412414551,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17557239532470703,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17026221752166748,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.10157573223114014,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "first_relevant_rank": 2,
+        "evidence_supported": true
+      },
+      {
+        "name": "chunk_target",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.43356359004974365,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3929182291030884,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.20409619808197021,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18759024143218994,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.1747150421142578,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "rank_fusion",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6536182165145874,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2945629358291626,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2509896755218506,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.1981697678565979,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17737501859664917,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "citation_cap",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5199216604232788,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2679296135902405,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23116880655288696,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.19419604539871216,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.14525741338729858,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "run_memory",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6869505047798157,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2986409664154053,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2555503845214844,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23155981302261353,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.22943663597106934,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "run_concurrency",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6096798181533813,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3875252604484558,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.33389949798583984,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23903512954711914,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.1965201497077942,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "history_database",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.32512080669403076,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3193342685699463,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.22653985023498535,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2024756669998169,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18843108415603638,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "key_storage",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5916640758514404,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3050115704536438,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2832072973251343,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2205701470375061,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.21438854932785034,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "leave_remote",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6536218523979187,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.598039448261261,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5189025402069092,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3993943929672241,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.325242280960083,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "remote_incident",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5109896659851074,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.449588418006897,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.328885555267334,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3225584030151367,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26742708683013916,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "incident_secrets",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.46025824546813965,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3473167419433594,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.34319186210632324,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.33093929290771484,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2964060306549072,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "onboard_offboard",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5675914287567139,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.47997260093688965,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3976101279258728,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3382095694541931,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.30059248208999634,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 2,
+        "evidence_supported": true
+      },
+      {
+        "name": "mentor_review",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4530017375946045,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4392930269241333,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.28818678855895996,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.28718674182891846,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2350078821182251,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "travel_claim",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5195164680480957,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5111532211303711,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.28162288665771484,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26709187030792236,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.22176939249038696,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "receipt_payment",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5801683068275452,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3840406537055969,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.37754595279693604,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.36036282777786255,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.34060144424438477,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": false
+      },
+      {
+        "name": "ocr_retrieval",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4890270233154297,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4400603771209717,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.21400493383407593,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18232953548431396,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.1478137969970703,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "rag_cloud",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5796075463294983,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.34181487560272217,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.27252161502838135,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.24908649921417236,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.20840799808502197,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": false
+      },
+      {
+        "name": "citation_storage",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.32124030590057373,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.28112953901290894,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.22290438413619995,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.21088075637817383,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.15214794874191284,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "timeout_ephemeral",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.42553967237472534,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.40526700019836426,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.40272414684295654,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3877917528152466,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3817407488822937,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": false
+      },
+      {
+        "name": "security_browser",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.33822524547576904,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2309592366218567,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.129106342792511,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.12537038326263428,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.11443567276000977,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_carry",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5560699701309204,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.48678839206695557,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4052945375442505,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3311612606048584,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2987065315246582,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_public_computer",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4767988324165344,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.34765446186065674,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.32050246000289917,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2760937213897705,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.258636474609375,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_customer_data",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.45550304651260376,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31379246711730957,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.30366480350494385,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.30312561988830566,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3025176525115967,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_vault",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.45586931705474854,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3197948932647705,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31417667865753174,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.24611729383468628,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18255627155303955,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_mfa",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5688991546630859,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5337674617767334,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4742271900177002,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4168285131454468,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.37489622831344604,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_termination",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6567434668540955,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5445405840873718,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4570426344871521,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4126572012901306,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3699414134025574,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_receipt",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4309654235839844,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4240119457244873,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26965630054473877,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2034185528755188,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17971259355545044,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_forex",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5696994066238403,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.441972553730011,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31236350536346436,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.09679090976715088,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.07962340116500854,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_heading",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.49341118335723877,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.37486839294433594,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.20670711994171143,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.11398422718048096,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.10860651731491089,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_no_evidence",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.3066096901893616,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.28440988063812256,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23302078247070312,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.16185420751571655,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.12736600637435913,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 2,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_scale_zero",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.44335973262786865,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3587381839752197,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.32592570781707764,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26443207263946533,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23664355278015137,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_upload_persistence",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.32312607765197754,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31823796033859253,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.19915771484375,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18468117713928223,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.15287935733795166,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": null,
+        "evidence_supported": false
+      },
+      {
+        "name": "no_salary",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.3436906337738037,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2165585160255432,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2094036340713501,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.16950786113739014,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.1534053087234497,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_office",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.1395634412765503,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.10089659690856934,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.10007429122924805,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.08268177509307861,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.07905781269073486,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_parental",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5747302174568176,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4300673007965088,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.33017802238464355,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2811594009399414,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.24833393096923828,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": false
+      },
+      {
+        "name": "no_cloud_cost",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.46052825450897217,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3269283175468445,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.29669809341430664,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23363757133483887,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.19260209798812866,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_accuracy",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.2745816707611084,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2568674087524414,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23267841339111328,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18797558546066284,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.16194480657577515,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_receipt_id",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5888978242874146,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5083619356155396,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3476874828338623,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2546783685684204,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.22054898738861084,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": false
+      },
+      {
+        "name": "no_ocr_vendor",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.2235742211341858,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.1809474229812622,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.13656169176101685,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.13171887397766113,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.11540496349334717,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_train_date",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.18580520153045654,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.16791623830795288,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.15664291381835938,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.11358201503753662,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.10988706350326538,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_ip",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.41200709342956543,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26928281784057617,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2509574890136719,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.14846324920654297,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.1466091275215149,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_insurance",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.23893487453460693,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.21100163459777832,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.19263088703155518,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18614161014556885,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.146553635597229,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_airfare",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.3989739418029785,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3701975345611572,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.36268115043640137,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.36161231994628906,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2888438105583191,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_manager",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6089239120483398,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4736011028289795,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.33715832233428955,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2622166872024536,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.24459868669509888,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": false
+      }
+    ]
+  },
+  "hybrid_rrf": {
+    "metrics": {
+      "recall_at_1": 0.8542,
+      "recall_at_3": 0.9583,
+      "recall_at_5": 0.9896,
+      "mrr": 0.9896,
+      "answer_evidence_coverage": 0.9846,
+      "abstention_accuracy": 0.75,
+      "search_latency_mean_ms": 5.47,
+      "search_latency_p95_ms": 6.39,
+      "citation_precision_at_1": 0.9792,
+      "citation_precision_at_3": 0.3889,
+      "citation_precision_at_5": 0.2458
+    },
+    "cases": [
+      {
+        "name": "leave_days",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.8561877012252808,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.5467522144317627,
+            "sparse": 0.3309954258862543,
+            "rerank": null
+          },
+          {
+            "dense": 0.4201076030731201,
+            "sparse": 0.20950195609301045,
+            "rerank": null
+          },
+          {
+            "dense": 0.489487886428833,
+            "sparse": 0.11335209063178102,
+            "rerank": null
+          },
+          {
+            "dense": 0.34697824716567993,
+            "sparse": 0.19901107339541216,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "leave_notice",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6048906445503235,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.40076446533203125,
+            "sparse": 0.49995951609733685,
+            "rerank": null
+          },
+          {
+            "dense": 0.6034098267555237,
+            "sparse": 0.13072393087390355,
+            "rerank": null
+          },
+          {
+            "dense": 0.46072137355804443,
+            "sparse": 0.2440271601822271,
+            "rerank": null
+          },
+          {
+            "dense": 0.2822248339653015,
+            "sparse": 0.4301742224544853,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "remote_frequency",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.7017714381217957,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.4197552800178528,
+            "sparse": 0.1561993253559328,
+            "rerank": null
+          },
+          {
+            "dense": 0.3698670268058777,
+            "sparse": 0.21951852178232414,
+            "rerank": null
+          },
+          {
+            "dense": 0.27791255712509155,
+            "sparse": 0.4531949364033015,
+            "rerank": null
+          },
+          {
+            "dense": 0.3809053897857666,
+            "sparse": 0.1406407544060315,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "remote_security",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.613686740398407,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.23625636100769043,
+            "sparse": 0.13944790315398461,
+            "rerank": null
+          },
+          {
+            "dense": 0.23715126514434814,
+            "sparse": 0.13393464865466903,
+            "rerank": null
+          },
+          {
+            "dense": 0.13432800769805908,
+            "sparse": 0.13572331466860552,
+            "rerank": null
+          },
+          {
+            "dense": 0.0,
+            "sparse": 0.31442143162419345,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "p1_ack",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6298019886016846,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.33427953720092773,
+            "sparse": 0.44858514339753247,
+            "rerank": null
+          },
+          {
+            "dense": 0.34224438667297363,
+            "sparse": 0.13870606932130036,
+            "rerank": null
+          },
+          {
+            "dense": 0.4107598066329956,
+            "sparse": 0.10333162892952744,
+            "rerank": null
+          },
+          {
+            "dense": 0.35078418254852295,
+            "sparse": 0.013613222382168748,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "p1_channel",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6725178360939026,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.3497496247291565,
+            "sparse": 0.3231365891654039,
+            "rerank": null
+          },
+          {
+            "dense": 0.3286152482032776,
+            "sparse": 0.08917840459655728,
+            "rerank": null
+          },
+          {
+            "dense": 0.2707778215408325,
+            "sparse": 0.09513318863045624,
+            "rerank": null
+          },
+          {
+            "dense": 0.12176668643951416,
+            "sparse": 0.28485761693558703,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "secret_rotation",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.545095682144165,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.3549010753631592,
+            "sparse": 0.1336656093676231,
+            "rerank": null
+          },
+          {
+            "dense": 0.19352740049362183,
+            "sparse": 0.14259097465246498,
+            "rerank": null
+          },
+          {
+            "dense": 0.0873333215713501,
+            "sparse": 0.19760658247185062,
+            "rerank": null
+          },
+          {
+            "dense": 0.21536189317703247,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "leaver_revoke",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5636842250823975,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.6610569953918457,
+            "sparse": 0.7023161425071637,
+            "rerank": null
+          },
+          {
+            "dense": 0.19950389862060547,
+            "sparse": 0.814791875761468,
+            "rerank": null
+          },
+          {
+            "dense": 0.4136614203453064,
+            "sparse": 0.2115768658165193,
+            "rerank": null
+          },
+          {
+            "dense": 0.34648823738098145,
+            "sparse": 0.2883831547136561,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "first_laptop",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6412549018859863,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.37219488620758057,
+            "sparse": 0.07871589607935889,
+            "rerank": null
+          },
+          {
+            "dense": 0.29864639043807983,
+            "sparse": 0.1488783651150024,
+            "rerank": null
+          },
+          {
+            "dense": 0.3286594748497009,
+            "sparse": 0.07378873902790951,
+            "rerank": null
+          },
+          {
+            "dense": 0.2671307921409607,
+            "sparse": 0.0808760578825785,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "new_hire_mentor",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4957517385482788,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.3364131450653076,
+            "sparse": 0.22162386039551876,
+            "rerank": null
+          },
+          {
+            "dense": 0.16466045379638672,
+            "sparse": 0.2934333117445567,
+            "rerank": null
+          },
+          {
+            "dense": 0.21364718675613403,
+            "sparse": 0.18428492187868434,
+            "rerank": null
+          },
+          {
+            "dense": 0.26006728410720825,
+            "sparse": 0.12674059422162595,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "review_schedule",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5218597054481506,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2359420657157898,
+            "sparse": 0.7832915193571797,
+            "rerank": null
+          },
+          {
+            "dense": 0.17086642980575562,
+            "sparse": 0.6462532860409498,
+            "rerank": null
+          },
+          {
+            "dense": 0.235306978225708,
+            "sparse": 0.22168304501969363,
+            "rerank": null
+          },
+          {
+            "dense": 0.25386857986450195,
+            "sparse": 0.16223844569928156,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "return_equipment",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6961499452590942,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.4953089952468872,
+            "sparse": 0.5350684295320739,
+            "rerank": null
+          },
+          {
+            "dense": 0.4716618061065674,
+            "sparse": 0.1485832858691989,
+            "rerank": null
+          },
+          {
+            "dense": 0.41873395442962646,
+            "sparse": 0.15044337568882027,
+            "rerank": null
+          },
+          {
+            "dense": 0.3300160765647888,
+            "sparse": 0.1648932793885723,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "meal_allowance",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6621525287628174,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.12572580575942993,
+            "sparse": 0.09844663651476708,
+            "rerank": null
+          },
+          {
+            "dense": 0.13544559478759766,
+            "sparse": 0.07333962647402205,
+            "rerank": null
+          },
+          {
+            "dense": 0.2547757625579834,
+            "sparse": 0.00966198496006443,
+            "rerank": null
+          },
+          {
+            "dense": 0.023932158946990967,
+            "sparse": 0.09556382921524922,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "hotel_limit",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5430166721343994,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.14666026830673218,
+            "sparse": 0.14095571356563077,
+            "rerank": null
+          },
+          {
+            "dense": 0.14468765258789062,
+            "sparse": 0.10500754264704563,
+            "rerank": null
+          },
+          {
+            "dense": 0.17317664623260498,
+            "sparse": 0.01383401234131535,
+            "rerank": null
+          },
+          {
+            "dense": 0.14873087406158447,
+            "sparse": 0.10013747674033101,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "claim_deadline",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6332888603210449,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.29467058181762695,
+            "sparse": 0.3169587228162724,
+            "rerank": null
+          },
+          {
+            "dense": 0.2764625549316406,
+            "sparse": 0.4866786301900402,
+            "rerank": null
+          },
+          {
+            "dense": 0.2841116189956665,
+            "sparse": 0.304427346831834,
+            "rerank": null
+          },
+          {
+            "dense": 0.18428713083267212,
+            "sparse": 0.2966094527745667,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "payment_dates",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6122878193855286,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.35474252700805664,
+            "sparse": 0.1607896295623805,
+            "rerank": null
+          },
+          {
+            "dense": 0.25930678844451904,
+            "sparse": 0.2675620191569716,
+            "rerank": null
+          },
+          {
+            "dense": 0.29237884283065796,
+            "sparse": 0.1295764076334199,
+            "rerank": null
+          },
+          {
+            "dense": 0.16402137279510498,
+            "sparse": 0.1295764076334199,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "ocr_inputs",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.2931027412414551,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.08778905868530273,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.3332937955856323,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17557239532470703,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17026221752166748,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "chunk_target",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.43356359004974365,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.20409619808197021,
+            "sparse": 0.29247579183328043,
+            "rerank": null
+          },
+          {
+            "dense": 0.18759024143218994,
+            "sparse": 0.2296702560313204,
+            "rerank": null
+          },
+          {
+            "dense": 0.3929182291030884,
+            "sparse": 0.061469381727752424,
+            "rerank": null
+          },
+          {
+            "dense": 0.1626151204109192,
+            "sparse": 0.06393210952295358,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "rank_fusion",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6536182165145874,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.1639256477355957,
+            "sparse": 0.011405942529552505,
+            "rerank": null
+          },
+          {
+            "dense": 0.2509896755218506,
+            "sparse": 0.008970902178506301,
+            "rerank": null
+          },
+          {
+            "dense": 0.1130216121673584,
+            "sparse": 0.010056250706586108,
+            "rerank": null
+          },
+          {
+            "dense": 0.2945629358291626,
+            "sparse": 0.008405499756918075,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "citation_cap",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5199216604232788,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2679296135902405,
+            "sparse": 0.13322763954157044,
+            "rerank": null
+          },
+          {
+            "dense": 0.13773030042648315,
+            "sparse": 0.21570847218701167,
+            "rerank": null
+          },
+          {
+            "dense": 0.1147051453590393,
+            "sparse": 0.1733229685602753,
+            "rerank": null
+          },
+          {
+            "dense": 0.19419604539871216,
+            "sparse": 0.007452287369252036,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "run_memory",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6869505047798157,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.23155981302261353,
+            "sparse": 0.08853196145102273,
+            "rerank": null
+          },
+          {
+            "dense": 0.22943663597106934,
+            "sparse": 0.08696592233273423,
+            "rerank": null
+          },
+          {
+            "dense": 0.2986409664154053,
+            "sparse": 0.06312809877571143,
+            "rerank": null
+          },
+          {
+            "dense": 0.2555503845214844,
+            "sparse": 0.06479199985387539,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "run_concurrency",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6096798181533813,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.33389949798583984,
+            "sparse": 0.09881396413031678,
+            "rerank": null
+          },
+          {
+            "dense": 0.23903512954711914,
+            "sparse": 0.0736132739146227,
+            "rerank": null
+          },
+          {
+            "dense": 0.3875252604484558,
+            "sparse": 0.009493508102143675,
+            "rerank": null
+          },
+          {
+            "dense": 0.1965201497077942,
+            "sparse": 0.0701992192044934,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "history_database",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.32512080669403076,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.22653985023498535,
+            "sparse": 0.9868212324588164,
+            "rerank": null
+          },
+          {
+            "dense": 0.18843108415603638,
+            "sparse": 0.22168304501969363,
+            "rerank": null
+          },
+          {
+            "dense": 0.14334899187088013,
+            "sparse": 0.22168304501969363,
+            "rerank": null
+          },
+          {
+            "dense": 0.2024756669998169,
+            "sparse": 0.15807205593931906,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "key_storage",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5916640758514404,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2832072973251343,
+            "sparse": 0.5778292196800059,
+            "rerank": null
+          },
+          {
+            "dense": 0.3050115704536438,
+            "sparse": 0.09264260576118823,
+            "rerank": null
+          },
+          {
+            "dense": 0.14536559581756592,
+            "sparse": 0.08965079175642789,
+            "rerank": null
+          },
+          {
+            "dense": 0.21438854932785034,
+            "sparse": 0.06581497510744858,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "leave_remote",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6536218523979187,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.598039448261261,
+            "sparse": 0.850452238469935,
+            "rerank": null
+          },
+          {
+            "dense": 0.5189025402069092,
+            "sparse": 0.194827656724446,
+            "rerank": null
+          },
+          {
+            "dense": 0.30356305837631226,
+            "sparse": 0.19731102766232594,
+            "rerank": null
+          },
+          {
+            "dense": 0.3993943929672241,
+            "sparse": 0.13439424351309945,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "remote_incident",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5109896659851074,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.449588418006897,
+            "sparse": 0.24252696239418622,
+            "rerank": null
+          },
+          {
+            "dense": 0.26098954677581787,
+            "sparse": 0.37097738389900786,
+            "rerank": null
+          },
+          {
+            "dense": 0.3225584030151367,
+            "sparse": 0.316934444608823,
+            "rerank": null
+          },
+          {
+            "dense": 0.328885555267334,
+            "sparse": 0.12976180651039593,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "incident_secrets",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.46025824546813965,
+            "sparse": 0.0763866655999156,
+            "rerank": null
+          },
+          {
+            "dense": 0.188085675239563,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.24605274200439453,
+            "sparse": 0.09928062189946553,
+            "rerank": null
+          },
+          {
+            "dense": 0.33093929290771484,
+            "sparse": 0.07453203105303502,
+            "rerank": null
+          },
+          {
+            "dense": 0.2605102062225342,
+            "sparse": 0.07650171205722918,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": false
+      },
+      {
+        "name": "onboard_offboard",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.47997260093688965,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.5675914287567139,
+            "sparse": 0.48591490326370046,
+            "rerank": null
+          },
+          {
+            "dense": 0.3382095694541931,
+            "sparse": 0.7233525106013462,
+            "rerank": null
+          },
+          {
+            "dense": 0.30059248208999634,
+            "sparse": 0.4865080453762035,
+            "rerank": null
+          },
+          {
+            "dense": 0.28024083375930786,
+            "sparse": 0.26840220057344055,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "mentor_review",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4530017375946045,
+            "sparse": 0.6377680413200649,
+            "rerank": null
+          },
+          {
+            "dense": 0.4392930269241333,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2350078821182251,
+            "sparse": 0.5746417967443622,
+            "rerank": null
+          },
+          {
+            "dense": 0.15603411197662354,
+            "sparse": 0.37751957183890533,
+            "rerank": null
+          },
+          {
+            "dense": 0.20287609100341797,
+            "sparse": 0.28420153331996045,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "travel_claim",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5195164680480957,
+            "sparse": 0.7701696838247117,
+            "rerank": null
+          },
+          {
+            "dense": 0.5111532211303711,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.26709187030792236,
+            "sparse": 0.04424258486631149,
+            "rerank": null
+          },
+          {
+            "dense": 0.28162288665771484,
+            "sparse": 0.04316839442100361,
+            "rerank": null
+          },
+          {
+            "dense": 0.1558828353881836,
+            "sparse": 0.05750259296528503,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "receipt_payment",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5801683068275452,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.36036282777786255,
+            "sparse": 0.5194037906558289,
+            "rerank": null
+          },
+          {
+            "dense": 0.2751893401145935,
+            "sparse": 0.4282071806480179,
+            "rerank": null
+          },
+          {
+            "dense": 0.3840406537055969,
+            "sparse": 0.22748499535745365,
+            "rerank": null
+          },
+          {
+            "dense": 0.23757219314575195,
+            "sparse": 0.34123013287723697,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "ocr_retrieval",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4890270233154297,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.09195816516876221,
+            "sparse": 0.37470767362943486,
+            "rerank": null
+          },
+          {
+            "dense": 0.21400493383407593,
+            "sparse": 0.038969144628257874,
+            "rerank": null
+          },
+          {
+            "dense": 0.14673703908920288,
+            "sparse": 0.2908798551563166,
+            "rerank": null
+          },
+          {
+            "dense": 0.4400603771209717,
+            "sparse": 0.027787117454283278,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "rag_cloud",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5796075463294983,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.27252161502838135,
+            "sparse": 0.12200404343851372,
+            "rerank": null
+          },
+          {
+            "dense": 0.34181487560272217,
+            "sparse": 0.08875014198436984,
+            "rerank": null
+          },
+          {
+            "dense": 0.24908649921417236,
+            "sparse": 0.09841344213034726,
+            "rerank": null
+          },
+          {
+            "dense": 0.08918952941894531,
+            "sparse": 0.4283330083118328,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "citation_storage",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.32124030590057373,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.28112953901290894,
+            "sparse": 0.29130795536860815,
+            "rerank": null
+          },
+          {
+            "dense": 0.21088075637817383,
+            "sparse": 0.963433594861549,
+            "rerank": null
+          },
+          {
+            "dense": 0.14652949571609497,
+            "sparse": 0.9637333117082939,
+            "rerank": null
+          },
+          {
+            "dense": 0.22290438413619995,
+            "sparse": 0.2094724990043345,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "timeout_ephemeral",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.42553967237472534,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.40526700019836426,
+            "sparse": 0.5203243779052845,
+            "rerank": null
+          },
+          {
+            "dense": 0.33838194608688354,
+            "sparse": 0.6095387373875424,
+            "rerank": null
+          },
+          {
+            "dense": 0.40272414684295654,
+            "sparse": 0.12768160256051528,
+            "rerank": null
+          },
+          {
+            "dense": 0.3817407488822937,
+            "sparse": 0.13063904859264408,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "security_browser",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.33822524547576904,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2309592366218567,
+            "sparse": 0.8040876845484994,
+            "rerank": null
+          },
+          {
+            "dense": 0.129106342792511,
+            "sparse": 0.07806140319625865,
+            "rerank": null
+          },
+          {
+            "dense": 0.07681626081466675,
+            "sparse": 0.5822262170484065,
+            "rerank": null
+          },
+          {
+            "dense": 0.11443567276000977,
+            "sparse": 0.48567032235417645,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_carry",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5560699701309204,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.48678839206695557,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4052945375442505,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3311612606048584,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2987065315246582,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_public_computer",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4767988324165344,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.34765446186065674,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.32050246000289917,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2760937213897705,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.258636474609375,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_customer_data",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.45550304651260376,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31379246711730957,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.30366480350494385,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.30312561988830566,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3025176525115967,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_vault",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.45586931705474854,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.3197948932647705,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31417667865753174,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.24611729383468628,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18255627155303955,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_mfa",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5688991546630859,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5337674617767334,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4742271900177002,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4168285131454468,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.37489622831344604,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_termination",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6567434668540955,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.5445405840873718,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4570426344871521,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4126572012901306,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.3699414134025574,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_receipt",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.4309654235839844,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.4240119457244873,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26965630054473877,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.2034185528755188,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.17971259355545044,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_forex",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5696994066238403,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.441972553730011,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31236350536346436,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.09679090976715088,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.07962340116500854,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_heading",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.49341118335723877,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.37486839294433594,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.20670711994171143,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.11398422718048096,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.10860651731491089,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_no_evidence",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.3066096901893616,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.28440988063812256,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23302078247070312,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.16185420751571655,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.12736600637435913,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ]
+        ],
+        "first_relevant_rank": 2,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_scale_zero",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.44335973262786865,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.3587381839752197,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.32592570781707764,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.26443207263946533,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.23664355278015137,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "vi_upload_persistence",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.13211381435394287,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.32312607765197754,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.31823796033859253,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.19915771484375,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.18468117713928223,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "expected": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "first_relevant_rank": 1,
+        "evidence_supported": true
+      },
+      {
+        "name": "no_salary",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.3436906337738037,
+            "sparse": 0.7687178232854328,
+            "rerank": null
+          },
+          {
+            "dense": 0.2165585160255432,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2094036340713501,
+            "sparse": 0.23374199191406114,
+            "rerank": null
+          },
+          {
+            "dense": 0.08336490392684937,
+            "sparse": 0.17994143690858208,
+            "rerank": null
+          },
+          {
+            "dense": 0.1534053087234497,
+            "sparse": 0.17159606823312168,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_office",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.1395634412765503,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.10007429122924805,
+            "sparse": 0.970717056452351,
+            "rerank": null
+          },
+          {
+            "dense": 0.06020098924636841,
+            "sparse": 0.967705852181311,
+            "rerank": null
+          },
+          {
+            "dense": 0.07905781269073486,
+            "sparse": 0.7449683307669028,
+            "rerank": null
+          },
+          {
+            "dense": 0.03173118829727173,
+            "sparse": 0.7449683307669028,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_parental",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5747302174568176,
+            "sparse": 0.9381977820332214,
+            "rerank": null
+          },
+          {
+            "dense": 0.33017802238464355,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.24833393096923828,
+            "sparse": 0.5024332123163158,
+            "rerank": null
+          },
+          {
+            "dense": 0.2811594009399414,
+            "sparse": 0.32330362319458467,
+            "rerank": null
+          },
+          {
+            "dense": 0.2353459596633911,
+            "sparse": 0.34034659637580006,
+            "rerank": null
+          }
+        ],
+        "abstained": false
+      },
+      {
+        "name": "no_cloud_cost",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.46052825450897217,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.11952948570251465,
+            "sparse": 0.5184710804576185,
+            "rerank": null
+          },
+          {
+            "dense": 0.29669809341430664,
+            "sparse": 0.13864045774339334,
+            "rerank": null
+          },
+          {
+            "dense": 0.15853220224380493,
+            "sparse": 0.2871212273873665,
+            "rerank": null
+          },
+          {
+            "dense": 0.19260209798812866,
+            "sparse": 0.14326714820509057,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_accuracy",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.2745816707611084,
+            "sparse": 0.02899502110165867,
+            "rerank": null
+          },
+          {
+            "dense": 0.14693796634674072,
+            "sparse": 0.03312273440931142,
+            "rerank": null
+          },
+          {
+            "dense": 0.23267841339111328,
+            "sparse": 0.026051403424196925,
+            "rerank": null
+          },
+          {
+            "dense": 0.05393862724304199,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2568674087524414,
+            "sparse": 0.024409480874076635,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_receipt_id",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.5888978242874146,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.3476874828338623,
+            "sparse": 0.10500754264704563,
+            "rerank": null
+          },
+          {
+            "dense": 0.18248248100280762,
+            "sparse": 0.14095571356563077,
+            "rerank": null
+          },
+          {
+            "dense": 0.5083619356155396,
+            "sparse": 0.01383401234131535,
+            "rerank": null
+          },
+          {
+            "dense": 0.2546783685684204,
+            "sparse": 0.10013747674033101,
+            "rerank": null
+          }
+        ],
+        "abstained": false
+      },
+      {
+        "name": "no_ocr_vendor",
+        "retrieved": [
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.1809474229812622,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2235742211341858,
+            "sparse": 0.03454795861143166,
+            "rerank": null
+          },
+          {
+            "dense": 0.0984920859336853,
+            "sparse": 0.7738303273277516,
+            "rerank": null
+          },
+          {
+            "dense": 0.0,
+            "sparse": 0.7552435808663531,
+            "rerank": null
+          },
+          {
+            "dense": 0.13171887397766113,
+            "sparse": 0.025459786156032622,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_train_date",
+        "retrieved": [
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.18580520153045654,
+            "sparse": 0.043084437722370895,
+            "rerank": null
+          },
+          {
+            "dense": 0.16791623830795288,
+            "sparse": 0.9893947058207999,
+            "rerank": null
+          },
+          {
+            "dense": 0.08981245756149292,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.15664291381835938,
+            "sparse": 0.03324741996426624,
+            "rerank": null
+          },
+          {
+            "dense": 0.03528404235839844,
+            "sparse": 0.03798615556459902,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_ip",
+        "retrieved": [
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.41200709342956543,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2509574890136719,
+            "sparse": 0.7634501738463938,
+            "rerank": null
+          },
+          {
+            "dense": 0.1466091275215149,
+            "sparse": 0.4183893183695108,
+            "rerank": null
+          },
+          {
+            "dense": 0.0,
+            "sparse": 0.3966207786205492,
+            "rerank": null
+          },
+          {
+            "dense": 0.26928281784057617,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_insurance",
+        "retrieved": [
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            1
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.19263088703155518,
+            "sparse": 0.9868212324588163,
+            "rerank": null
+          },
+          {
+            "dense": 0.146553635597229,
+            "sparse": 0.9374058189405357,
+            "rerank": null
+          },
+          {
+            "dense": 0.0826636552810669,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.23893487453460693,
+            "sparse": null,
+            "rerank": null
+          },
+          {
+            "dense": 0.21100163459777832,
+            "sparse": null,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_airfare",
+        "retrieved": [
+          [
+            "dddddddddddddddddddddddddddddddd",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            1
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "dddddddddddddddddddddddddddddddd",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.3989739418029785,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.2888438105583191,
+            "sparse": 0.9525785426374145,
+            "rerank": null
+          },
+          {
+            "dense": 0.36161231994628906,
+            "sparse": 0.18480676456672201,
+            "rerank": null
+          },
+          {
+            "dense": 0.3701975345611572,
+            "sparse": 0.024347004008730824,
+            "rerank": null
+          },
+          {
+            "dense": 0.07563555240631104,
+            "sparse": 0.24807331658847015,
+            "rerank": null
+          }
+        ],
+        "abstained": true
+      },
+      {
+        "name": "no_manager",
+        "retrieved": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            1
+          ],
+          [
+            "ffffffffffffffffffffffffffffffff",
+            2
+          ],
+          [
+            "cccccccccccccccccccccccccccccccc",
+            2
+          ],
+          [
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            2
+          ]
+        ],
+        "scores": [
+          {
+            "dense": 0.6089239120483398,
+            "sparse": 1.0,
+            "rerank": null
+          },
+          {
+            "dense": 0.4736011028289795,
+            "sparse": 0.2634644534521101,
+            "rerank": null
+          },
+          {
+            "dense": 0.16541248559951782,
+            "sparse": 0.25190166755081683,
+            "rerank": null
+          },
+          {
+            "dense": 0.2622166872024536,
+            "sparse": 0.06749352675396357,
+            "rerank": null
+          },
+          {
+            "dense": 0.33715832233428955,
+            "sparse": 0.06436329519837676,
+            "rerank": null
+          }
+        ],
+        "abstained": false
+      }
+    ]
+  }
+}

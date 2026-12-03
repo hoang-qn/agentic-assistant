@@ -597,7 +597,8 @@ async def test_agent_knowledge_search_emits_page_citation_and_links_to_preview(
         for message in call_messages
     )
     assert [event.data["status"] for event in events if event.event == "tool"] == [
-        "started", "completed"
+        "started",
+        "completed",
     ]
     assert sources[0]["document_id"] == document["id"]
     assert sources[0]["page"] == 2
@@ -630,13 +631,19 @@ def test_retrieval_metrics_measure_recall_mrr_citations_evidence_and_abstention(
     )
     report = evaluate_retrieval(
         [
-            RetrievalCase("known", "when did it begin", frozenset({("a" * 32, 1)}), ("2021",)),
-            RetrievalCase("unknown", "where was mars summit", frozenset()),
+            RetrievalCase(
+                "known", "when did it begin", frozenset({("a" * 32, 1)}), ("2021",), "single"
+            ),
+            RetrievalCase("unknown", "where was mars summit", frozenset(), (), "unanswerable"),
         ],
         lambda query, _k: [relevant] if query.startswith("when") else [unrelated],
     )
 
-    assert report["metrics"] == {
+    assert {
+        key: value
+        for key, value in report["metrics"].items()
+        if not key.startswith("search_latency_") and key != "category_metrics"
+    } == {
         "recall_at_1": 1.0,
         "recall_at_3": 1.0,
         "recall_at_5": 1.0,
@@ -647,6 +654,10 @@ def test_retrieval_metrics_measure_recall_mrr_citations_evidence_and_abstention(
         "answer_evidence_coverage": 1.0,
         "abstention_accuracy": 1.0,
     }
+    assert report["metrics"]["category_metrics"]["single"]["recall_at_5"] == 1.0
+    assert report["metrics"]["category_metrics"]["unanswerable"]["abstention_accuracy"] == 1.0
+    assert report["metrics"]["search_latency_mean_ms"] >= 0
+    assert report["metrics"]["search_latency_p95_ms"] >= 0
 
 
 def test_confidence_filter_uses_dense_threshold_and_rerank_margin() -> None:
@@ -658,12 +669,26 @@ def test_confidence_filter_uses_dense_threshold_and_rerank_margin() -> None:
             "near", "a" * 32, "a.pdf", 2, 0, "near", 0.8, dense_score=0.7, rerank_score=8.7
         ),
         RetrievedChunk(
-            "weak-rerank", "b" * 32, "b.pdf", 1, 0, "weak", 0.8,
-            dense_score=0.7, rerank_score=8.4,
+            "weak-rerank",
+            "b" * 32,
+            "b.pdf",
+            1,
+            0,
+            "weak",
+            0.8,
+            dense_score=0.7,
+            rerank_score=8.4,
         ),
         RetrievedChunk(
-            "weak-dense", "c" * 32, "c.pdf", 1, 0, "weak", 0.4,
-            dense_score=0.4, rerank_score=9.0,
+            "weak-dense",
+            "c" * 32,
+            "c.pdf",
+            1,
+            0,
+            "weak",
+            0.4,
+            dense_score=0.4,
+            rerank_score=9.0,
         ),
     ]
 

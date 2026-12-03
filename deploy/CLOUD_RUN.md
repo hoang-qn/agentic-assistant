@@ -105,6 +105,13 @@ của Cloud Run vào **Authentication → Settings → Authorized domains**. L�
 `Web API key` và `authDomain` trong cấu hình Web app. Đây là cấu hình công khai cho SDK;
 Gemini, Tavily và Neon URL vẫn phải nằm trong Secret Manager.
 
+Để link trong email mở trang đặt lại mật khẩu của ứng dụng (có hai ô nhập mật khẩu), vào
+**Authentication → Templates → Password reset → Customize action URL** và đặt URL thành
+`https://YOUR_CLOUD_RUN_DOMAIN/reset-password`. Thay `YOUR_CLOUD_RUN_DOMAIN` bằng domain
+Cloud Run thực tế, không thêm dấu `/` ở cuối. Nếu dùng domain riêng, domain đó cũng phải
+nằm trong **Authorized domains**. Sau đó gửi email reset mới để kiểm tra; link cũ vẫn dùng
+trình xử lý mặc định của Firebase.
+
 Sau khi người chủ đã đăng ký và xác minh email, lấy Firebase UID của tài khoản đó tại
 **Authentication → Users**. Chỉ UID này được nhận vai trò `owner` từ cấu hình server.
 

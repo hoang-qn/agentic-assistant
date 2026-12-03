@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = None
     github_task_repo: str | None = None
     openai_model: str = "gpt-5-nano"
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.1-flash-lite"
     temperature: float | None = Field(default=None, ge=0, le=2)
     llm_timeout_seconds: float = Field(default=60, gt=0)
     database_path: str = "data/app.db"

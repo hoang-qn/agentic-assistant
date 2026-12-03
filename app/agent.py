@@ -1070,6 +1070,8 @@ def build_chat_model(
     settings: Settings,
     provider: Provider = "cloud",
     model_name: str | None = None,
+    *,
+    sdk_max_retries: int | None = None,
 ) -> ChatOpenAI:
     """Create a supported cloud chat model."""
 
@@ -1078,7 +1080,7 @@ def build_chat_model(
             raise MissingAPIKeyError("OPENAI_API_KEY is not configured")
         options: dict[str, Any] = {
             "api_key": settings.openai_api_key.get_secret_value(),
-            "model": settings.openai_model,
+            "model": model_name or settings.openai_model,
             "timeout": settings.llm_timeout_seconds,
             "max_retries": 0,
         }
@@ -1095,6 +1097,8 @@ def build_chat_model(
             "max_retries": 2,
             "stream_usage": False,
         }
+    if sdk_max_retries is not None:
+        options["max_retries"] = sdk_max_retries
     if settings.temperature is not None:
         options["temperature"] = settings.temperature
     model_class = GeminiChatOpenAI if provider == "gemini" else ChatOpenAI

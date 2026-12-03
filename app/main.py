@@ -760,6 +760,10 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     async def chat_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
+    @application.get("/reset-password", include_in_schema=False)
+    async def reset_password_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "reset-password.html")
+
     @application.get("/admin", include_in_schema=False)
     async def admin_page(request: Request) -> FileResponse:
         require_admin(request)

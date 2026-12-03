@@ -234,3 +234,10 @@ __marimo__/
 *.key
 credentials.json
 service-account*.json
+
+# macOS Finder metadata and generated benchmark runs.
+.DS_Store
+reports/*.json
+!reports/rag-base-60.json
+!reports/rag-full.json
+!reports/router-full.json

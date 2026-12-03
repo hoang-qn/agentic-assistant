@@ -30,7 +30,7 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --extra dev --extra mcp
       - name: Lint
-        run: uv run ruff check app tests scripts
+        run: uv run ruff check app tests scripts benchmarks
       - name: Test
         run: uv run pytest -q
 

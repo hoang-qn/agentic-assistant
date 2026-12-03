@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from time import monotonic
 from typing import Any
 
 from app.rag import RetrievedChunk
@@ -20,6 +21,7 @@ class RetrievalCase:
     query: str
     expected_sources: frozenset[SourceKey]
     required_evidence: tuple[str, ...] = ()
+    category: str = "unspecified"
 
     @property
     def must_abstain(self) -> bool:
@@ -46,9 +48,12 @@ def evaluate_retrieval(
     evidence_total = 0
     abstention_correct = 0
     abstention_total = 0
+    search_durations_ms: list[float] = []
 
     for case in cases:
+        started_at = monotonic()
         hits = search(case.query, max(k_values))
+        search_durations_ms.append((monotonic() - started_at) * 1000)
         hit_sources = [(hit.document_id, hit.page) for hit in hits]
         if case.must_abstain:
             abstention_total += 1
@@ -61,6 +66,7 @@ def evaluate_retrieval(
             case_results.append(
                 {
                     "name": case.name,
+                    "category": case.category,
                     "retrieved": hit_sources,
                     "scores": [
                         {
@@ -100,6 +106,7 @@ def evaluate_retrieval(
         case_results.append(
             {
                 "name": case.name,
+                "category": case.category,
                 "retrieved": hit_sources,
                 "scores": [
                     {
@@ -117,7 +124,7 @@ def evaluate_retrieval(
             }
         )
 
-    metrics: dict[str, float | None] = {
+    metrics: dict[str, Any] = {
         f"recall_at_{cutoff}": round(total / positive_cases, 4) if positive_cases else None
         for cutoff, total in recall_totals.items()
     }
@@ -131,6 +138,47 @@ def evaluate_retrieval(
                 round(abstention_correct / abstention_total, 4) if abstention_total else None
             ),
         }
+    )
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for result in case_results:
+        grouped.setdefault(str(result["category"]), []).append(result)
+    category_metrics: dict[str, dict[str, float | int | None]] = {}
+    for category, rows in sorted(grouped.items()):
+        positives = [row for row in rows if "expected" in row]
+        negatives = [row for row in rows if "expected" not in row]
+        category_metrics[category] = {
+            "case_count": len(rows),
+            "positive_case_count": len(positives),
+            "recall_at_5": (
+                round(
+                    sum(
+                        len(set(row["retrieved"][:5]) & set(map(tuple, row["expected"])))
+                        / len(row["expected"])
+                        for row in positives
+                    )
+                    / len(positives),
+                    4,
+                )
+                if positives
+                else None
+            ),
+            "evidence_coverage": (
+                round(sum(bool(row["evidence_supported"]) for row in positives) / len(positives), 4)
+                if positives
+                else None
+            ),
+            "abstention_accuracy": (
+                round(sum(bool(row["abstained"]) for row in negatives) / len(negatives), 4)
+                if negatives
+                else None
+            ),
+        }
+    metrics["category_metrics"] = category_metrics
+    ordered_durations = sorted(search_durations_ms)
+    metrics["search_latency_mean_ms"] = round(sum(ordered_durations) / len(ordered_durations), 2)
+    metrics["search_latency_p95_ms"] = round(
+        ordered_durations[min(len(ordered_durations) - 1, int(len(ordered_durations) * 0.95))],
+        2,
     )
     metrics.update(
         {

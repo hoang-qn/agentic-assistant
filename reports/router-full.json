@@ -1,0 +1,1465 @@
+{
+  "status": "complete",
+  "benchmark": {
+    "case_count": 72,
+    "categories": {
+      "answer": 12,
+      "calculation": 12,
+      "time": 12,
+      "external": 12,
+      "web": 12,
+      "document": 12
+    },
+    "holdout_count": 18,
+    "dataset_sha256": "abc4c5ddc6cf062a034439c902aa2b84808bd1ee2acf4dc54ca9da101cff444c",
+    "split": "all"
+  },
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "available_tool_count": 28,
+  "planned_case_count": 72,
+  "scored_case_count": 72,
+  "api_call_count": 105,
+  "interval_seconds": 10.0,
+  "provider_errors": [],
+  "metrics": {
+    "case_count": 72,
+    "route_exact_match_accuracy": 0.9167,
+    "action_accuracy": 0.9722,
+    "tool_precision_micro": 0.5175,
+    "tool_recall_micro": 0.9672,
+    "tool_f1_micro": 0.6743,
+    "router_fallback_rate": 0.0278,
+    "route_latency_mean_ms": 16826.54,
+    "route_latency_p50_ms": 12187.76,
+    "route_latency_p95_ms": 23616.2,
+    "action_confusion_matrix": {
+      "answer": {
+        "answer": 10,
+        "use_tools": 1,
+        "clarify": 1
+      },
+      "use_tools": {
+        "use_tools": 60
+      }
+    },
+    "category_metrics": {
+      "answer": {
+        "case_count": 12,
+        "route_exact_match_accuracy": 0.8333333333333334,
+        "action_accuracy": 0.8333333333333334,
+        "router_fallback_rate": 0.08333333333333333
+      },
+      "calculation": {
+        "case_count": 12,
+        "route_exact_match_accuracy": 1.0,
+        "action_accuracy": 1.0,
+        "router_fallback_rate": 0.0
+      },
+      "document": {
+        "case_count": 12,
+        "route_exact_match_accuracy": 0.8333333333333334,
+        "action_accuracy": 1.0,
+        "router_fallback_rate": 0.08333333333333333
+      },
+      "external": {
+        "case_count": 12,
+        "route_exact_match_accuracy": 1.0,
+        "action_accuracy": 1.0,
+        "router_fallback_rate": 0.0
+      },
+      "time": {
+        "case_count": 12,
+        "route_exact_match_accuracy": 1.0,
+        "action_accuracy": 1.0,
+        "router_fallback_rate": 0.0
+      },
+      "web": {
+        "case_count": 12,
+        "route_exact_match_accuracy": 0.8333333333333334,
+        "action_accuracy": 1.0,
+        "router_fallback_rate": 0.0
+      }
+    },
+    "macro_category_action_accuracy": 0.9722222222222222
+  },
+  "cases": [
+    {
+      "name": "greeting",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 4119.51
+    },
+    {
+      "name": "capabilities",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "use_tools",
+      "expected_tools": [],
+      "predicted_tools": [
+        "browser_fill",
+        "browser_observe",
+        "browser_open",
+        "browser_propose_click",
+        "calculator",
+        "calendar_events",
+        "currency_convert",
+        "datetime_tool",
+        "github_releases",
+        "github_search",
+        "gmail_read",
+        "gmail_search",
+        "list_uploaded_documents",
+        "propose_calendar_event",
+        "propose_email_draft",
+        "propose_email_send",
+        "propose_task_create",
+        "propose_task_update",
+        "propose_telegram_notification",
+        "read_uploaded_document",
+        "search_knowledge_base",
+        "simple_interest",
+        "task_list",
+        "weather_lookup",
+        "web_fetch",
+        "web_search"
+      ],
+      "action_match": false,
+      "exact_match": false,
+      "true_positives": 0,
+      "false_positives": 26,
+      "false_negatives": 0,
+      "fallback": true,
+      "duration_ms": 11603.58
+    },
+    {
+      "name": "calculator",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "calculator"
+      ],
+      "predicted_tools": [
+        "calculator"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11096.3
+    },
+    {
+      "name": "simple_interest",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "simple_interest"
+      ],
+      "predicted_tools": [
+        "simple_interest"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 12045.63
+    },
+    {
+      "name": "current_time",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11436.52
+    },
+    {
+      "name": "weather",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "weather_lookup"
+      ],
+      "predicted_tools": [
+        "weather_lookup"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22476.73
+    },
+    {
+      "name": "currency_conversion",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "currency_convert"
+      ],
+      "predicted_tools": [
+        "currency_convert"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23126.99
+    },
+    {
+      "name": "fresh_public_fact",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22076.46
+    },
+    {
+      "name": "explicit_web_source",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_fetch",
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_fetch",
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22869.14
+    },
+    {
+      "name": "uploaded_document_contents",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "search_knowledge_base"
+      ],
+      "predicted_tools": [
+        "search_knowledge_base"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22588.51
+    },
+    {
+      "name": "uploaded_document_inventory",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "list_uploaded_documents"
+      ],
+      "predicted_tools": [
+        "list_uploaded_documents"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23235.06
+    },
+    {
+      "name": "built_in_knowledge",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "search_knowledge_base"
+      ],
+      "predicted_tools": [
+        "search_knowledge_base"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22865.48
+    },
+    {
+      "name": "write_greeting",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11496.24
+    },
+    {
+      "name": "translate_short",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11515.84
+    },
+    {
+      "name": "explain_recursion",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11952.21
+    },
+    {
+      "name": "rewrite_polite",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11494.42
+    },
+    {
+      "name": "brainstorm_titles",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 10900.22
+    },
+    {
+      "name": "thanks",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11893.03
+    },
+    {
+      "name": "summarize_short",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11407.79
+    },
+    {
+      "name": "explain_simple",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11622.74
+    },
+    {
+      "name": "draft_email",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "clarify",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": false,
+      "exact_match": false,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11200.62
+    },
+    {
+      "name": "list_ideas",
+      "category": "answer",
+      "expected_action": "answer",
+      "predicted_action": "answer",
+      "expected_tools": [],
+      "predicted_tools": [],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11136.35
+    },
+    {
+      "name": "arithmetic_percent",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "calculator"
+      ],
+      "predicted_tools": [
+        "calculator"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11451.95
+    },
+    {
+      "name": "arithmetic_sqrt",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "calculator"
+      ],
+      "predicted_tools": [
+        "calculator"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11437.96
+    },
+    {
+      "name": "arithmetic_power",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "calculator"
+      ],
+      "predicted_tools": [
+        "calculator"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11498.95
+    },
+    {
+      "name": "arithmetic_parentheses",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "calculator"
+      ],
+      "predicted_tools": [
+        "calculator"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11215.4
+    },
+    {
+      "name": "arithmetic_fraction",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "calculator"
+      ],
+      "predicted_tools": [
+        "calculator"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11470.88
+    },
+    {
+      "name": "arithmetic_rounding",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "calculator"
+      ],
+      "predicted_tools": [
+        "calculator"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11402.69
+    },
+    {
+      "name": "interest_months",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "simple_interest"
+      ],
+      "predicted_tools": [
+        "simple_interest"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11575.31
+    },
+    {
+      "name": "interest_total",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "simple_interest"
+      ],
+      "predicted_tools": [
+        "simple_interest"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11312.89
+    },
+    {
+      "name": "interest_savings",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "simple_interest"
+      ],
+      "predicted_tools": [
+        "simple_interest"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11224.82
+    },
+    {
+      "name": "interest_english",
+      "category": "calculation",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "simple_interest"
+      ],
+      "predicted_tools": [
+        "simple_interest"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 12329.89
+    },
+    {
+      "name": "time_utc",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11376.3
+    },
+    {
+      "name": "time_tokyo",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11292.91
+    },
+    {
+      "name": "tomorrow_date",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11337.39
+    },
+    {
+      "name": "weekday_date",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11451.89
+    },
+    {
+      "name": "date_difference",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11485.79
+    },
+    {
+      "name": "timezone_conversion",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 12710.54
+    },
+    {
+      "name": "next_week",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 12020.55
+    },
+    {
+      "name": "time_sydney",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 16378.35
+    },
+    {
+      "name": "date_weekday_vi",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11490.31
+    },
+    {
+      "name": "add_days",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11603.91
+    },
+    {
+      "name": "timezone_london",
+      "category": "time",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "datetime_tool"
+      ],
+      "predicted_tools": [
+        "datetime_tool"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 11715.88
+    },
+    {
+      "name": "weather_danang",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "weather_lookup"
+      ],
+      "predicted_tools": [
+        "weather_lookup"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 21974.02
+    },
+    {
+      "name": "weather_singapore",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "weather_lookup"
+      ],
+      "predicted_tools": [
+        "weather_lookup"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23160.43
+    },
+    {
+      "name": "weather_hcm",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "weather_lookup"
+      ],
+      "predicted_tools": [
+        "weather_lookup"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23839.53
+    },
+    {
+      "name": "weather_current_hue",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "weather_lookup"
+      ],
+      "predicted_tools": [
+        "weather_lookup"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 24944.14
+    },
+    {
+      "name": "currency_cad",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "currency_convert"
+      ],
+      "predicted_tools": [
+        "currency_convert"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 24314.57
+    },
+    {
+      "name": "weather_tomorrow",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "weather_lookup"
+      ],
+      "predicted_tools": [
+        "weather_lookup"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23076.69
+    },
+    {
+      "name": "currency_aud",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "currency_convert"
+      ],
+      "predicted_tools": [
+        "currency_convert"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22944.06
+    },
+    {
+      "name": "currency_eur",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "currency_convert"
+      ],
+      "predicted_tools": [
+        "currency_convert"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23106.54
+    },
+    {
+      "name": "currency_jpy",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "currency_convert"
+      ],
+      "predicted_tools": [
+        "currency_convert"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22840.89
+    },
+    {
+      "name": "currency_gbp",
+      "category": "external",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "currency_convert"
+      ],
+      "predicted_tools": [
+        "currency_convert"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22866.31
+    },
+    {
+      "name": "coffee_price",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22992.62
+    },
+    {
+      "name": "latest_ai_news",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22356.01
+    },
+    {
+      "name": "current_stock",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22374.5
+    },
+    {
+      "name": "recent_release",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "github_releases"
+      ],
+      "action_match": true,
+      "exact_match": false,
+      "true_positives": 0,
+      "false_positives": 1,
+      "false_negatives": 1,
+      "fallback": false,
+      "duration_ms": 11705.27
+    },
+    {
+      "name": "latest_regulation",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23258.39
+    },
+    {
+      "name": "today_gold_plain",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22295.95
+    },
+    {
+      "name": "latest_policy_news",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23069.71
+    },
+    {
+      "name": "latest_model_release",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "github_releases"
+      ],
+      "action_match": true,
+      "exact_match": false,
+      "true_positives": 0,
+      "false_positives": 1,
+      "false_negatives": 1,
+      "fallback": false,
+      "duration_ms": 11193.67
+    },
+    {
+      "name": "recent_sports_result",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22260.14
+    },
+    {
+      "name": "latest_market_news",
+      "category": "web",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "web_search"
+      ],
+      "predicted_tools": [
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22844.9
+    },
+    {
+      "name": "document_one",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "read_uploaded_document"
+      ],
+      "predicted_tools": [
+        "read_uploaded_document"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23028.51
+    },
+    {
+      "name": "document_compare",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "search_knowledge_base"
+      ],
+      "predicted_tools": [
+        "browser_fill",
+        "browser_observe",
+        "browser_open",
+        "browser_propose_click",
+        "calculator",
+        "calendar_events",
+        "currency_convert",
+        "datetime_tool",
+        "github_releases",
+        "github_search",
+        "gmail_read",
+        "gmail_search",
+        "list_uploaded_documents",
+        "propose_calendar_event",
+        "propose_email_draft",
+        "propose_email_send",
+        "propose_task_create",
+        "propose_task_update",
+        "propose_telegram_notification",
+        "read_uploaded_document",
+        "search_knowledge_base",
+        "simple_interest",
+        "task_list",
+        "weather_lookup",
+        "web_fetch",
+        "web_search"
+      ],
+      "action_match": true,
+      "exact_match": false,
+      "true_positives": 1,
+      "false_positives": 25,
+      "false_negatives": 0,
+      "fallback": true,
+      "duration_ms": 11311.73
+    },
+    {
+      "name": "uploaded_cv",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "search_knowledge_base"
+      ],
+      "predicted_tools": [
+        "search_knowledge_base"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22792.34
+    },
+    {
+      "name": "count_uploads",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "list_uploaded_documents"
+      ],
+      "predicted_tools": [
+        "list_uploaded_documents",
+        "read_uploaded_document",
+        "search_knowledge_base"
+      ],
+      "action_match": true,
+      "exact_match": false,
+      "true_positives": 1,
+      "false_positives": 2,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 29799.35
+    },
+    {
+      "name": "handbook_source",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "search_knowledge_base"
+      ],
+      "predicted_tools": [
+        "search_knowledge_base"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23338.29
+    },
+    {
+      "name": "document_number_two",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "list_uploaded_documents"
+      ],
+      "predicted_tools": [
+        "list_uploaded_documents"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22737.37
+    },
+    {
+      "name": "document_security",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "search_knowledge_base"
+      ],
+      "predicted_tools": [
+        "search_knowledge_base"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23017.63
+    },
+    {
+      "name": "document_page",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "read_uploaded_document"
+      ],
+      "predicted_tools": [
+        "read_uploaded_document"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 23433.48
+    },
+    {
+      "name": "document_compare_policy",
+      "category": "document",
+      "expected_action": "use_tools",
+      "predicted_action": "use_tools",
+      "expected_tools": [
+        "search_knowledge_base"
+      ],
+      "predicted_tools": [
+        "search_knowledge_base"
+      ],
+      "action_match": true,
+      "exact_match": true,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "fallback": false,
+      "duration_ms": 22689.67
+    }
+  ],
+  "limitations": "Curated bilingual routing fixture; it does not call selected tools or evaluate final answers. Route latency includes the model router, reviewer, and configured pacing. Provider failures are excluded from quality metrics; incomplete runs are not comparable to complete runs. SDK retries are disabled for this evaluation."
+}

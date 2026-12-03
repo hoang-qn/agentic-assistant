@@ -245,12 +245,12 @@ class AdminRepository:
             user_chats = self._execute(
                 connection,
                 "SELECT COALESCE(SUM(count), 0) FROM demo_usage WHERE day = ? "
-                "AND visitor_hash LIKE 'user:%'", (day,),
+                "AND visitor_hash LIKE ?", (day, "user:%"),
             ).fetchone()[0]
             user_conversations = self._execute(
                 connection,
                 "SELECT COALESCE(SUM(count), 0) FROM demo_creations WHERE day = ? "
-                "AND visitor_hash LIKE 'user:%'", (day,),
+                "AND visitor_hash LIKE ?", (day, "user:%"),
             ).fetchone()[0]
             users = self._execute(connection, """
                 SELECT u.uid, u.email, u.last_seen_at,
@@ -267,17 +267,17 @@ class AdminRepository:
                        MAX(co.created_at)
                 FROM (
                     SELECT visitor_hash AS owner_id FROM demo_usage
-                    WHERE day = ? AND visitor_hash NOT LIKE 'user:%'
+                    WHERE day = ? AND visitor_hash NOT LIKE ?
                     UNION
                     SELECT visitor_hash AS owner_id FROM demo_creations
-                    WHERE day = ? AND visitor_hash NOT LIKE 'user:%'
+                    WHERE day = ? AND visitor_hash NOT LIKE ?
                 ) owners
                 LEFT JOIN demo_usage ch ON ch.day = ? AND ch.visitor_hash = owners.owner_id
                 LEFT JOIN demo_creations cv ON cv.day = ? AND cv.visitor_hash = owners.owner_id
                 LEFT JOIN demo_conversation_owners co ON co.visitor_hash = owners.owner_id
                 GROUP BY owners.owner_id, ch.count, cv.count
                 ORDER BY MAX(co.created_at) DESC NULLS LAST LIMIT 200
-            """, (day, day, day, day)).fetchall()
+            """, (day, "user:%", day, "user:%", day, day, day, day)).fetchall()
             audits = self._execute(connection, """
                 SELECT admin_uid, action, target, details, created_at
                 FROM demo_admin_audit ORDER BY id DESC LIMIT 30

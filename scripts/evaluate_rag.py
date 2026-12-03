@@ -6,99 +6,11 @@ import argparse
 import json
 import tempfile
 from pathlib import Path
-from typing import Any
 
-from app.config import Settings
+from app.evaluation_config import EvaluationSettings
 from app.rag import RagIndex, select_relevant_chunks
-from app.rag_eval import RetrievalCase, evaluate_retrieval
-
-
-def evaluation_documents() -> list[dict[str, Any]]:
-    return [
-        {
-            "id": "a" * 32,
-            "filename": "shared-report.pdf",
-            "page_count": 2,
-            "pages": [
-                {
-                    "page": 1,
-                    "text": (
-                        "The Aurora initiative began in 2021. It is an infrastructure upgrade "
-                        "sponsored by the operations team."
-                    ),
-                },
-                {
-                    "page": 2,
-                    "text": (
-                        "The approved budget for Aurora was 2.4 million dollars from the "
-                        "innovation fund."
-                    ),
-                },
-            ],
-        },
-        {
-            "id": "b" * 32,
-            "filename": "shared-report.pdf",
-            "page_count": 1,
-            "pages": [
-                {
-                    "page": 1,
-                    "text": (
-                        "The Aurora field rollout lasted 14 months, and the Operations Council "
-                        "approved final deployment."
-                    ),
-                }
-            ],
-        },
-        {
-            "id": "c" * 32,
-            "filename": "lighthouse-notes.txt",
-            "page_count": None,
-            "pages": [
-                {
-                    "page": None,
-                    "text": (
-                        "The Lighthouse project uses five research teams to test multilingual "
-                        "document retrieval."
-                    ),
-                }
-            ],
-        },
-    ]
-
-
-def evaluation_cases() -> list[RetrievalCase]:
-    return [
-        RetrievalCase(
-            name="pdf_single_page",
-            query="What year did the Aurora initiative begin?",
-            expected_sources=frozenset({("a" * 32, 1)}),
-            required_evidence=("2021",),
-        ),
-        RetrievalCase(
-            name="pdf_multiple_pages",
-            query="When did Aurora begin and what was the approved budget?",
-            expected_sources=frozenset({("a" * 32, 1), ("a" * 32, 2)}),
-            required_evidence=("2021", "2.4 million dollars"),
-        ),
-        RetrievalCase(
-            name="synthesize_two_documents_with_duplicate_filenames",
-            query="Compare Aurora's approved budget with its field rollout duration.",
-            expected_sources=frozenset({("a" * 32, 2), ("b" * 32, 1)}),
-            required_evidence=("2.4 million dollars", "14 months"),
-        ),
-        RetrievalCase(
-            name="vietnamese_question_english_document",
-            query="Dự án Aurora bắt đầu vào năm nào?",
-            expected_sources=frozenset({("a" * 32, 1)}),
-            required_evidence=("2021",),
-        ),
-        RetrievalCase(
-            name="question_absent_from_documents",
-            query="Which city hosted the Mars summit?",
-            expected_sources=frozenset(),
-        ),
-    ]
+from app.rag_eval import evaluate_retrieval
+from benchmarks.rag_fixture import evaluation_cases, evaluation_documents, validate_fixture
 
 
 def main() -> None:
@@ -113,8 +25,17 @@ def main() -> None:
         type=Path,
         help="Local FastEmbed model cache; defaults to RAG_STORE_DIR/models.",
     )
+    parser.add_argument("--split", choices=("all", "dev", "holdout"), default="all")
+    parser.add_argument(
+        "--methods",
+        choices=("base", "all"),
+        default="all",
+        help="Use base for dense and hybrid only; all also runs the reranker.",
+    )
     arguments = parser.parse_args()
-    settings = Settings()
+    benchmark = validate_fixture()
+    cases = evaluation_cases(arguments.split)
+    settings = EvaluationSettings()
     project_root = Path(__file__).resolve().parent.parent
     if arguments.model_cache_dir is not None:
         cache_dir = arguments.model_cache_dir.expanduser().resolve()
@@ -142,7 +63,6 @@ def main() -> None:
         for document in evaluation_documents():
             index.index_document(document)
 
-        cases = evaluation_cases()
         dense = evaluate_retrieval(
             cases,
             lambda query, k: index.search_dense(query, top_k=k),
@@ -158,31 +78,13 @@ def main() -> None:
             ),
             relevance_threshold=settings.rag_min_relevance_score,
         )
-        reranked = evaluate_retrieval(
-            cases,
-            lambda query, k: index.search_reranked(
-                query,
-                top_k=k,
-                dense_candidates=settings.rag_dense_candidates,
-                sparse_candidates=settings.rag_sparse_candidates,
-            ),
-            relevance_threshold=settings.rag_min_relevance_score,
-        )
-        confident_reranked = evaluate_retrieval(
-            cases,
-            lambda query, k: select_relevant_chunks(
-                index.search_reranked(
-                    query,
-                    top_k=k,
-                    dense_candidates=settings.rag_dense_candidates,
-                    sparse_candidates=settings.rag_sparse_candidates,
-                ),
-                min_dense_score=settings.rag_min_relevance_score,
-                rerank_score_margin=settings.rag_rerank_score_margin,
-            ),
-            relevance_threshold=settings.rag_min_relevance_score,
-        )
         report = {
+            "benchmark": {
+                **benchmark,
+                "split": arguments.split,
+                "methods": arguments.methods,
+                "evaluated_cases": len(cases),
+            },
             "embedding_model": settings.rag_embedding_model,
             "reranker_model": settings.rag_reranker_model,
             "relevance_threshold": settings.rag_min_relevance_score,
@@ -193,9 +95,32 @@ def main() -> None:
             ),
             "dense": dense,
             "hybrid_rrf": hybrid,
-            "hybrid_reranked": reranked,
-            "hybrid_reranked_confident": confident_reranked,
         }
+        if arguments.methods == "all":
+            report["hybrid_reranked"] = evaluate_retrieval(
+                cases,
+                lambda query, k: index.search_reranked(
+                    query,
+                    top_k=k,
+                    dense_candidates=settings.rag_dense_candidates,
+                    sparse_candidates=settings.rag_sparse_candidates,
+                ),
+                relevance_threshold=settings.rag_min_relevance_score,
+            )
+            report["hybrid_reranked_confident"] = evaluate_retrieval(
+                cases,
+                lambda query, k: select_relevant_chunks(
+                    index.search_reranked(
+                        query,
+                        top_k=k,
+                        dense_candidates=settings.rag_dense_candidates,
+                        sparse_candidates=settings.rag_sparse_candidates,
+                    ),
+                    min_dense_score=settings.rag_min_relevance_score,
+                    rerank_score_margin=settings.rag_rerank_score_margin,
+                ),
+                relevance_threshold=settings.rag_min_relevance_score,
+            )
         print(json.dumps(report, ensure_ascii=False, indent=2))
     finally:
         if temporary_index is not None:
