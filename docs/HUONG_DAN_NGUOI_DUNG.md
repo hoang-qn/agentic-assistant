@@ -68,7 +68,7 @@ lời chỉ chính xác trong phạm vi dữ liệu tìm được tại thời �
 
 ## Tài liệu được hỗ trợ và giới hạn bản demo
 
-- Định dạng: PDF, DOCX, TXT, Markdown, PNG, JPG/JPEG, WEBP, TIFF và BMP.
+- Định dạng: PDF, DOCX, TXT, Markdown, PNG, JPG/JPEG, WEBP, TIFF, BMP, HEIC và HEIF.
 - Dung lượng tối đa mặc định: **10 MB mỗi tệp**.
 - Tối đa mặc định: **5 tài liệu cho mỗi trình duyệt khách hoặc tài khoản**.
 - OCR xử lý tối đa 15 trang scan trong một PDF và ảnh tối đa 40 megapixel.

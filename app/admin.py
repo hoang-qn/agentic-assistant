@@ -277,7 +277,7 @@ class AdminRepository:
                 LEFT JOIN demo_conversation_owners co ON co.visitor_hash = owners.owner_id
                 GROUP BY owners.owner_id, ch.count, cv.count
                 ORDER BY MAX(co.created_at) DESC NULLS LAST LIMIT 200
-            """, (day, "user:%", day, "user:%", day, day, day, day)).fetchall()
+            """, (day, "user:%", day, "user:%", day, day)).fetchall()
             audits = self._execute(connection, """
                 SELECT admin_uid, action, target, details, created_at
                 FROM demo_admin_audit ORDER BY id DESC LIMIT 30
