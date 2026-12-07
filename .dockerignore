@@ -16,3 +16,7 @@ plan.md
 *.db-*
 .secrets
 config/mcp_servers.json
+
+# Local internal documentation; never commit or include in deployment sources.
+.internal/
+docs/PRODUCTION_GCP.md

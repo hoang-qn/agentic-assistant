@@ -241,3 +241,7 @@ reports/*.json
 !reports/rag-base-60.json
 !reports/rag-full.json
 !reports/router-full.json
+
+# Local internal documentation; never commit or include in deployment sources.
+/.internal/
+/docs/PRODUCTION_GCP.md
