@@ -27,9 +27,9 @@ from docx import Document as DocxDocument
 from langchain_core.tools import tool
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
+from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pypdf import PdfReader
-from psycopg.rows import dict_row
 
 register_heif_opener(thumbnails=False)
 
@@ -725,7 +725,8 @@ class DocumentRepository:
                 }
                 if "rag_status" not in columns:
                     connection.execute(
-                        "ALTER TABLE documents ADD COLUMN rag_status TEXT NOT NULL DEFAULT 'pending'"
+                        "ALTER TABLE documents ADD COLUMN rag_status TEXT NOT NULL "
+                        "DEFAULT 'pending'"
                     )
                 if "rag_error" not in columns:
                     connection.execute("ALTER TABLE documents ADD COLUMN rag_error TEXT")
