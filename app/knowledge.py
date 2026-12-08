@@ -86,7 +86,11 @@ async def search_knowledge_base(
     from app.config import get_settings
 
     settings = get_settings()
-    repository = DocumentRepository(document_database_location(settings), settings.upload_dir)
+    repository = DocumentRepository(
+        document_database_location(settings),
+        settings.upload_dir,
+        gcs_bucket=settings.gcs_bucket,
+    )
     try:
         available = await asyncio.to_thread(repository.list_documents_by_rag_status, ("indexed",))
         available = filter_accessible_documents(available)

@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -38,8 +37,8 @@ def can_read_directly(document: dict[str, Any]) -> bool:
     return False
 
 
-def _image_as_jpeg(path: Path) -> bytes:
-    with Image.open(path) as source:
+def _image_as_jpeg(contents: bytes) -> bytes:
+    with Image.open(io.BytesIO(contents)) as source:
         image = ImageOps.exif_transpose(source).convert("RGB")
         image.thumbnail((MAX_IMAGE_EDGE, MAX_IMAGE_EDGE))
         output = io.BytesIO()
@@ -51,13 +50,16 @@ def _inline_parts(documents: list[dict[str, Any]]) -> list[dict[str, str]]:
     parts: list[dict[str, str]] = []
     total_size = 0
     for item in documents:
-        path = item["path"]
+        contents = item.get("content")
+        if contents is None:
+            path = item["path"]
+            contents = path.read_bytes()
         extension = str(item["extension"]).lower()
         if extension == ".pdf":
-            content = path.read_bytes()
+            content = contents
             mime_type = "application/pdf"
         else:
-            content = _image_as_jpeg(path)
+            content = _image_as_jpeg(contents)
             mime_type = "image/jpeg"
         total_size += len(content)
         if total_size > MAX_DIRECT_MEDIA_BYTES:

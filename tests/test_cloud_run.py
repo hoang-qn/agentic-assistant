@@ -24,11 +24,12 @@ def cloud_settings(tmp_path, **overrides):
     return Settings(_env_file=None, **values)
 
 
-def test_cloud_mode_requires_demo_and_postgres_url(tmp_path) -> None:
+def test_postgres_url_is_supported_outside_demo_mode(tmp_path) -> None:
     settings = cloud_settings(tmp_path)
     assert "password" not in repr(settings)
-    with pytest.raises(ValidationError, match="DEMO_MODE"):
-        Settings(_env_file=None, database_url="postgresql://user@host/db")
+    non_demo = Settings(_env_file=None, database_url="postgresql://user@host/db")
+    assert non_demo.demo_mode is False
+    assert non_demo.database_url is not None
     with pytest.raises(ValidationError, match="PostgreSQL"):
         cloud_settings(tmp_path, database_url="sqlite:///tmp/app.db")
 

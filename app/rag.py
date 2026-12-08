@@ -8,9 +8,12 @@ import re
 import threading
 import unicodedata
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+import psycopg
 
 
 @dataclass(frozen=True)
@@ -530,12 +533,273 @@ class ChromaChunkStore:
             for chunk_id, vector in zip(result["ids"], result["embeddings"], strict=True)
         }
 
+    def query_dense(
+        self,
+        query_vector: list[float],
+        *,
+        top_k: int,
+        document_ids: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        options: dict[str, Any] = {
+            "query_embeddings": [query_vector],
+            "n_results": top_k,
+            "include": ["documents", "metadatas", "distances"],
+        }
+        if document_ids is not None:
+            options["where"] = {"document_id": {"$in": sorted(set(document_ids))}}
+        result = self._get_collection().query(**options)
+        ids = result.get("ids", [[]])[0]
+        texts = result.get("documents", [[]])[0]
+        metadata = result.get("metadatas", [[]])[0]
+        distances = result.get("distances", [[]])[0]
+        return [
+            {"id": item_id, "text": text, "metadata": meta, "distance": distance}
+            for item_id, text, meta, distance in zip(ids, texts, metadata, distances, strict=True)
+        ]
+
     def count(self) -> int:
         with self._lock:
             try:
                 return int(self._get_collection().count())
             except Exception as error:
                 raise RagError("Could not count Chroma chunks.") from error
+
+
+class PgVectorChunkStore:
+    """Persist dense vectors and chunk metadata in Cloud SQL PostgreSQL."""
+
+    def __init__(
+        self,
+        database_url: str,
+        embedding_model: str,
+        dimensions: int,
+        signature: str,
+    ) -> None:
+        model_digest = hashlib.sha256(embedding_model.encode("utf-8")).hexdigest()[:12]
+        self.database_url = database_url
+        self.dimensions = dimensions
+        self.table_name = f"rag_chunks_{model_digest}_{dimensions}"
+        self.index_name = f"idx_{self.table_name}_hnsw"
+        self.signature = signature
+        self._initialized = False
+        self._lock = threading.RLock()
+
+    @staticmethod
+    def _vector_literal(vector: list[float]) -> str:
+        return "[" + ",".join(format(value, ".9g") for value in vector) + "]"
+
+    def initialize(self) -> None:
+        with self._lock:
+            if self._initialized:
+                return
+            try:
+                with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                    connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
+                    connection.execute(f"""
+                        CREATE TABLE IF NOT EXISTS {self.table_name} (
+                            id TEXT PRIMARY KEY,
+                            document_id TEXT NOT NULL,
+                            filename TEXT NOT NULL,
+                            page INTEGER,
+                            chunk_index INTEGER NOT NULL,
+                            text TEXT NOT NULL,
+                            embedding vector({self.dimensions}) NOT NULL
+                        )
+                    """)
+                    connection.execute(
+                        f"CREATE INDEX IF NOT EXISTS {self.index_name} ON {self.table_name} "
+                        "USING hnsw (embedding vector_cosine_ops)"
+                    )
+                    connection.execute(
+                        f"CREATE INDEX IF NOT EXISTS idx_{self.table_name}_document "
+                        f"ON {self.table_name}(document_id)"
+                    )
+                    connection.execute("""
+                        CREATE TABLE IF NOT EXISTS rag_index_registry (
+                            index_name TEXT PRIMARY KEY,
+                            signature TEXT NOT NULL
+                        )
+                    """)
+                    row = connection.execute(
+                        "SELECT signature FROM rag_index_registry WHERE index_name = %s",
+                        (self.table_name,),
+                    ).fetchone()
+                    if row is None or row[0] != self.signature:
+                        connection.execute(f"DELETE FROM {self.table_name}")
+                        connection.execute(
+                            "UPDATE documents SET rag_status = 'pending', rag_error = NULL, "
+                            "rag_indexed_at = NULL, updated_at = %s",
+                            (datetime.now(UTC).isoformat(timespec="seconds"),),
+                        )
+                        connection.execute(
+                            "INSERT INTO rag_index_registry(index_name, signature) "
+                            "VALUES (%s, %s) ON CONFLICT(index_name) DO UPDATE "
+                            "SET signature = excluded.signature",
+                            (self.table_name, self.signature),
+                        )
+                self._initialized = True
+            except Exception as error:
+                raise RagError("Could not initialize the Cloud SQL vector index.") from error
+
+    def upsert(self, chunks: list[DocumentChunk], embeddings: list[list[float]]) -> None:
+        if len(chunks) != len(embeddings):
+            raise RagError("Chunk and embedding counts do not match.")
+        self.initialize()
+        query = f"""
+            INSERT INTO {self.table_name}
+                (id, document_id, filename, page, chunk_index, text, embedding)
+            VALUES (%s, %s, %s, %s, %s, %s, %s::vector)
+            ON CONFLICT (id) DO UPDATE SET
+                document_id = excluded.document_id,
+                filename = excluded.filename,
+                page = excluded.page,
+                chunk_index = excluded.chunk_index,
+                text = excluded.text,
+                embedding = excluded.embedding
+        """
+        try:
+            with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                for chunk, embedding in zip(chunks, embeddings, strict=True):
+                    if len(embedding) != self.dimensions:
+                        raise RagError("Embedding dimension does not match the pgvector index.")
+                    connection.execute(query, (
+                        chunk.id, chunk.document_id, chunk.filename, chunk.page,
+                        chunk.chunk_index, chunk.text, self._vector_literal(embedding),
+                    ))
+        except RagError:
+            raise
+        except Exception as error:
+            raise RagError("Could not write chunks to Cloud SQL pgvector.") from error
+
+    def delete_stale_chunks(self, document_id: str, keep_ids: set[str]) -> None:
+        self.initialize()
+        try:
+            with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                if keep_ids:
+                    connection.execute(
+                        f"DELETE FROM {self.table_name} WHERE document_id = %s "
+                        "AND NOT (id = ANY(%s))",
+                        (document_id, sorted(keep_ids)),
+                    )
+                else:
+                    connection.execute(
+                        f"DELETE FROM {self.table_name} WHERE document_id = %s", (document_id,)
+                    )
+        except Exception as error:
+            raise RagError("Could not reconcile stale Cloud SQL chunks.") from error
+
+    def delete_document(self, document_id: str) -> None:
+        self.initialize()
+        try:
+            with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                connection.execute(
+                    f"DELETE FROM {self.table_name} WHERE document_id = %s", (document_id,)
+                )
+        except Exception as error:
+            raise RagError("Could not remove Cloud SQL document chunks.") from error
+
+    def get_document_chunks(self, document_id: str) -> list[dict[str, Any]]:
+        return self.get_chunks([document_id])
+
+    def get_chunks(self, document_ids: list[str] | None = None) -> list[dict[str, Any]]:
+        self.initialize()
+        if document_ids == []:
+            return []
+        query = f"SELECT id, document_id, filename, page, chunk_index, text FROM {self.table_name}"
+        params: tuple[Any, ...] = ()
+        if document_ids is not None:
+            query += " WHERE document_id = ANY(%s)"
+            params = (sorted(set(document_ids)),)
+        query += " ORDER BY document_id, page NULLS FIRST, chunk_index, id"
+        try:
+            with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                rows = connection.execute(query, params).fetchall()
+        except Exception as error:
+            raise RagError("Could not read Cloud SQL chunks for lexical search.") from error
+        return [
+            {
+                "id": row[0],
+                "text": row[5],
+                "metadata": {
+                    "document_id": row[1],
+                    "filename": row[2],
+                    "page": row[3] or 0,
+                    "chunk_index": row[4],
+                },
+            }
+            for row in rows
+        ]
+
+    def get_embeddings(self, chunk_ids: list[str]) -> dict[str, list[float]]:
+        self.initialize()
+        if not chunk_ids:
+            return {}
+        try:
+            with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                rows = connection.execute(
+                    f"SELECT id, embedding::text FROM {self.table_name} WHERE id = ANY(%s)",
+                    (chunk_ids,),
+                ).fetchall()
+        except Exception as error:
+            raise RagError("Could not read Cloud SQL vectors for hybrid retrieval.") from error
+        vectors = {}
+        for chunk_id, encoded in rows:
+            values = encoded.strip("[]").split(",")
+            vectors[chunk_id] = _vector_to_list([float(value) for value in values])
+        return vectors
+
+    def query_dense(
+        self,
+        query_vector: list[float],
+        *,
+        top_k: int,
+        document_ids: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        self.initialize()
+        if len(query_vector) != self.dimensions:
+            raise RagError("Query embedding dimension does not match the pgvector index.")
+        literal = self._vector_literal(query_vector)
+        query = (
+            f"SELECT id, document_id, filename, page, chunk_index, text, "
+            f"embedding <=> %s::vector AS distance FROM {self.table_name}"
+        )
+        params: list[Any] = [literal]
+        if document_ids is not None:
+            if not document_ids:
+                return []
+            query += " WHERE document_id = ANY(%s)"
+            params.append(sorted(set(document_ids)))
+        query += " ORDER BY embedding <=> %s::vector LIMIT %s"
+        params.extend([literal, top_k])
+        try:
+            with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                rows = connection.execute(query, params).fetchall()
+        except Exception as error:
+            raise RagError("Could not search Cloud SQL pgvector.") from error
+        return [
+            {
+                "id": row[0],
+                "text": row[5],
+                "metadata": {
+                    "document_id": row[1],
+                    "filename": row[2],
+                    "page": row[3] or 0,
+                    "chunk_index": row[4],
+                },
+                "distance": float(row[6]),
+            }
+            for row in rows
+        ]
+
+    def count(self) -> int:
+        self.initialize()
+        try:
+            with psycopg.connect(self.database_url, connect_timeout=10) as connection:
+                return int(connection.execute(
+                    f"SELECT count(*) FROM {self.table_name}"
+                ).fetchone()[0])
+        except Exception as error:
+            raise RagError("Could not count Cloud SQL chunks.") from error
 
 
 def _chunk_metadata(chunk: DocumentChunk) -> dict[str, Any]:
@@ -611,7 +875,7 @@ def _bm25_rank(query: str, rows: list[dict[str, Any]]) -> list[tuple[str, float]
 
 
 class RagIndex:
-    """Chunk and persist extracted documents in a local Chroma collection."""
+    """Chunk documents and use either local Chroma or shared Cloud SQL pgvector."""
 
     def __init__(
         self,
@@ -624,12 +888,17 @@ class RagIndex:
         reranker: Any | None = None,
         reranker_model: str = "BAAI/bge-reranker-v2-m3-int8",
         model_cache_dir: str | None = None,
+        vector_backend: str = "chroma",
+        database_url: str | None = None,
+        embedding_dimensions: int = 384,
     ) -> None:
         if chunk_size < 1 or chunk_overlap < 0 or chunk_overlap >= chunk_size:
             raise ValueError("Invalid RAG chunk size or overlap.")
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
         self.embedding_model = embedding_model
+        self.vector_backend = vector_backend
+        self.embedding_dimensions = embedding_dimensions
         cache_dir = model_cache_dir or str(Path(persist_dir).expanduser().resolve() / "models")
         self.embedder = (
             embedder
@@ -647,8 +916,25 @@ class RagIndex:
                 cache_dir=cache_dir,
             )
         )
-        self.store = ChromaChunkStore(persist_dir, embedding_model)
+        if vector_backend == "pgvector":
+            if not database_url:
+                raise ValueError("The pgvector backend requires DATABASE_URL.")
+            signature = (
+                f"{embedding_model}:{embedding_dimensions}:{chunk_size}:{chunk_overlap}"
+            )
+            self.store = PgVectorChunkStore(
+                database_url, embedding_model, embedding_dimensions, signature
+            )
+        elif vector_backend == "chroma":
+            self.store = ChromaChunkStore(persist_dir, embedding_model)
+        else:
+            raise ValueError("Unknown RAG vector backend.")
         self._lock = threading.RLock()
+
+    def initialize(self) -> None:
+        initialize = getattr(self.store, "initialize", None)
+        if initialize:
+            initialize()
 
     def index_document(self, document: dict[str, Any]) -> list[DocumentChunk]:
         chunks = chunk_document_pages(
@@ -690,14 +976,9 @@ class RagIndex:
         try:
             with self._lock:
                 query_vector = self.embedder.embed_query(query)
-                options: dict[str, Any] = {
-                    "query_embeddings": [query_vector],
-                    "n_results": top_k,
-                    "include": ["documents", "metadatas", "distances"],
-                }
-                if allowed_ids is not None:
-                    options["where"] = {"document_id": {"$in": allowed_ids}}
-                result = self.store._get_collection().query(**options)
+                result = self.store.query_dense(
+                    query_vector, top_k=top_k, document_ids=allowed_ids
+                )
         except ValueError:
             raise
         except RagError:
@@ -705,14 +986,12 @@ class RagIndex:
         except Exception as error:
             raise RagError("Could not search the local document index.") from error
 
-        ids = result.get("ids", [[]])[0]
-        texts = result.get("documents", [[]])[0]
-        metadata_items = result.get("metadatas", [[]])[0]
-        distances = result.get("distances", [[]])[0]
         retrieved: list[RetrievedChunk] = []
-        for chunk_id, text, metadata, distance in zip(
-            ids, texts, metadata_items, distances, strict=True
-        ):
+        for row in result:
+            chunk_id = row.get("id")
+            text = row.get("text")
+            metadata = row.get("metadata")
+            distance = row.get("distance")
             if not isinstance(metadata, dict) or not isinstance(text, str):
                 continue
             try:
@@ -875,6 +1154,9 @@ def _cached_rag_index(
     reranker_model: str,
     chunk_size: int,
     chunk_overlap: int,
+    vector_backend: str,
+    database_url: str | None,
+    embedding_dimensions: int,
 ) -> RagIndex:
     return RagIndex(
         persist_dir,
@@ -883,11 +1165,19 @@ def _cached_rag_index(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
         model_cache_dir=str(Path(persist_dir).expanduser().resolve() / "models"),
+        vector_backend=vector_backend,
+        database_url=database_url,
+        embedding_dimensions=embedding_dimensions,
     )
 
 
 def get_rag_index(settings: Any) -> RagIndex:
-    """Share one local index instance for matching application settings."""
+    """Share one index instance for matching application settings."""
+
+    database_url = settings.database_url.get_secret_value() if settings.database_url else None
+    vector_backend = settings.rag_vector_backend
+    if vector_backend == "auto":
+        vector_backend = "pgvector" if database_url else "chroma"
 
     return _cached_rag_index(
         settings.rag_store_dir,
@@ -895,4 +1185,7 @@ def get_rag_index(settings: Any) -> RagIndex:
         settings.rag_reranker_model,
         settings.rag_chunk_size,
         settings.rag_chunk_overlap,
+        vector_backend,
+        database_url,
+        settings.rag_embedding_dimensions,
     )

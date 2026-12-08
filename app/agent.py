@@ -22,7 +22,7 @@ from langchain_core.outputs import ChatGenerationChunk, ChatResult
 from langchain_openai import ChatOpenAI
 from langgraph.config import get_stream_writer
 
-from app.config import Settings, reset_settings_context, set_settings_context
+from app.config import Settings, database_location, reset_settings_context, set_settings_context
 from app.observability import log_event
 from app.skills import load_skills, select_skill
 from app.tools import get_agent_tools
@@ -1416,7 +1416,7 @@ async def stream_conversation_response(
     from app.memory import MemoryRepository
 
     memories = [] if settings.demo_mode else await asyncio.to_thread(
-        MemoryRepository(database_path).search_relevant, message,
+        MemoryRepository(database_location(settings)).search_relevant, message,
     )
     model = build_chat_model(settings, provider, model_name)
     middleware = ToolExecutionMiddleware(settings, user_message=message)
@@ -1545,7 +1545,9 @@ async def stream_conversation_response(
         from app.knowledge import search_knowledge_base
 
         document_repository = DocumentRepository(
-            document_database_location(settings), settings.upload_dir
+            document_database_location(settings),
+            settings.upload_dir,
+            gcs_bucket=settings.gcs_bucket,
         )
         document_tool_selected = any(
             getattr(item, "name", None) == "search_knowledge_base"

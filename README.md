@@ -59,10 +59,10 @@ step.
 | User interface and API | HTML, CSS, JavaScript, FastAPI, Server-Sent Events |
 | Agent orchestration | LangChain, LangGraph, model-assisted tool routing |
 | Models | Gemini and OpenAI-compatible cloud providers |
-| Retrieval | Chroma, FastEmbed, BM25, RRF, multilingual reranking |
+| Retrieval | Cloud SQL pgvector in cloud, Chroma locally, FastEmbed, BM25, RRF, multilingual reranking |
 | Documents | PyMuPDF, python-docx, PaddleOCR, Tesseract, Pillow, HEIC support |
-| Identity and persistence | Firebase Authentication, Cloud SQL for PostgreSQL for cloud conversations, quotas, and document metadata/text; SQLite for local development |
-| Deployment and automation | Docker, Google Cloud Run, GitHub Actions |
+| Identity and persistence | Firebase Authentication, Cloud SQL for PostgreSQL for cloud data, Google Cloud Storage for uploaded files; SQLite for local development |
+| Deployment and automation | Docker, Google Cloud Run, Cloud Tasks, GitHub Actions |
 
 Optional integrations are controlled by server configuration. The public demo intentionally enables
 only a subset and applies quotas; see the [user guide](docs/HUONG_DAN_NGUOI_DUNG.md) for what visitors

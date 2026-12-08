@@ -86,9 +86,10 @@ lời chỉ chính xác trong phạm vi dữ liệu tìm được tại thời �
 - Cuộc trò chuyện tạm thời được đánh dấu trong giao diện và bị xóa khi tải lại trang.
 - Danh sách tài liệu riêng được phân tách theo trình duyệt khách hoặc tài khoản; tài liệu
   mẫu của bộ demo chỉ đọc.
-- Bản demo hiện lưu hội thoại trên PostgreSQL và lưu tệp tải lên/lập chỉ mục trên ổ đĩa
-  tạm của Cloud Run. Tệp có thể mất khi instance khởi động lại hoặc khi triển khai phiên
-  bản mới. Không tải tài liệu mật, dữ liệu cá nhân nhạy cảm hoặc tệp cần lưu trữ lâu dài.
+- Sau khi Cloud Run được cấu hình theo hướng dẫn deploy, hội thoại, metadata/văn bản tài liệu
+  và vector index được lưu trong Cloud SQL; file gốc được lưu trong bucket GCS riêng tư.
+  File cũ từng nằm trên ổ tạm không tự chuyển sang bucket, nên cần tải lại nếu còn cần dùng.
+  Không tải tài liệu mật hoặc dữ liệu cá nhân nhạy cảm lên bản demo công khai.
 - Câu hỏi và đoạn tài liệu được chọn làm bằng chứng có thể được gửi tới nhà cung cấp model
   để tạo câu trả lời. Tra cứu web sử dụng dịch vụ tìm kiếm bên ngoài. Không nhập mật khẩu,
   khóa API, dữ liệu thanh toán hoặc thông tin nhạy cảm.
@@ -115,9 +116,9 @@ flowchart LR
 ```
 
 Các thành phần chính gồm FastAPI, LangChain/LangGraph, Gemini, Tavily cho web search,
-FastEmbed và Chroma cho truy xuất tài liệu, PaddleOCR/Tesseract cho OCR, Cloud SQL for PostgreSQL
-cho lịch sử demo, hạn mức và metadata/văn bản tài liệu, Firebase Authentication cho tài khoản
-và Google Cloud Run để chạy ứng dụng.
+FastEmbed và pgvector trên Cloud SQL cho truy xuất tài liệu trên cloud (Chroma khi chạy local),
+PaddleOCR/Tesseract cho OCR, Google Cloud Storage cho file upload, Cloud Tasks cho OCR/index,
+Firebase Authentication cho tài khoản và Google Cloud Run để chạy ứng dụng.
 
 ## Gặp trục trặc?
 
@@ -126,8 +127,8 @@ và Google Cloud Run để chạy ứng dụng.
 - **Model báo hết quota hoặc quá tải:** thử lại sau; việc này phụ thuộc hạn mức của dịch vụ
   model, không phải số tài liệu trong kho.
 - **Không thấy tài liệu hoặc kết quả RAG:** kiểm tra trạng thái lập chỉ mục, thử tải lại
-  trang và hỏi bằng số thứ tự/tên tệp cụ thể. Tệp trên bản demo không đảm bảo tồn tại sau
-  khi Cloud Run khởi động lại.
+  trang và hỏi bằng số thứ tự/tên tệp cụ thể. Nếu file đã được tải lên trước khi bật GCS,
+  hãy tải lại file đó để lưu bản gốc bền vững.
 - **Web search không có câu trả lời cập nhật:** mở nguồn, kiểm tra ngày của trang và thử
   lại với cụm từ cụ thể hơn.
 

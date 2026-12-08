@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextvars import ContextVar, Token
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -67,12 +68,20 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=60, gt=0)
     database_path: str = "data/app.db"
     database_url: SecretStr | None = None
+    gcs_bucket: str | None = None
+    cloud_tasks_project: str | None = None
+    cloud_tasks_location: str = "asia-southeast1"
+    cloud_tasks_queue: str | None = None
+    cloud_tasks_target_url: str | None = None
+    cloud_tasks_service_account: str | None = None
     skills_dir: str = "skills"
     mcp_servers_file: str = "config/mcp_servers.json"
     browser_allowed_domains: str = ""
     upload_dir: str = "data/uploads"
     max_upload_bytes: int = Field(default=10_000_000, ge=1, le=100_000_000)
     rag_store_dir: str = "data/chroma"
+    rag_vector_backend: Literal["auto", "chroma", "pgvector"] = "auto"
+    rag_embedding_dimensions: int = Field(default=384, ge=1, le=2_000)
     rag_embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     rag_reranker_model: str = "BAAI/bge-reranker-v2-m3-int8"
     rag_chunk_size: int = Field(default=900, ge=200, le=5_000)
@@ -131,8 +140,26 @@ class Settings(BaseSettings):
             raise ValueError("Firebase login currently requires DEMO_MODE=true.")
         if self.rag_chunk_overlap >= self.rag_chunk_size:
             raise ValueError("RAG_CHUNK_OVERLAP must be smaller than RAG_CHUNK_SIZE.")
-        if self.database_url is not None and not self.demo_mode:
-            raise ValueError("DATABASE_URL currently requires DEMO_MODE=true.")
+        database_url = self.database_url.get_secret_value() if self.database_url else None
+        if database_url is not None and not database_url.startswith(
+            ("postgresql://", "postgres://")
+        ):
+            raise ValueError("DATABASE_URL must be a PostgreSQL connection URL.")
+        if self.rag_vector_backend == "pgvector" and database_url is None:
+            raise ValueError("RAG_VECTOR_BACKEND=pgvector requires DATABASE_URL.")
+        task_settings = (
+            self.cloud_tasks_project,
+            self.cloud_tasks_queue,
+            self.cloud_tasks_target_url,
+            self.cloud_tasks_service_account,
+        )
+        if any(task_settings) and not all(task_settings):
+            raise ValueError(
+                "CLOUD_TASKS_PROJECT, CLOUD_TASKS_QUEUE, CLOUD_TASKS_TARGET_URL, and "
+                "CLOUD_TASKS_SERVICE_ACCOUNT must be configured together."
+            )
+        if self.cloud_tasks_target_url and not self.cloud_tasks_target_url.startswith("https://"):
+            raise ValueError("CLOUD_TASKS_TARGET_URL must use HTTPS.")
         if self.demo_mode:
             if self.gemini_api_key is None:
                 raise ValueError("GEMINI_API_KEY is required when DEMO_MODE=true.")
@@ -142,11 +169,6 @@ class Settings(BaseSettings):
                 "UPLOAD_DIR": (self.upload_dir, "data/uploads"),
                 "RAG_STORE_DIR": (self.rag_store_dir, "data/chroma"),
             }
-            database_url = self.database_url.get_secret_value() if self.database_url else None
-            if database_url is not None and not database_url.startswith(
-                ("postgresql://", "postgres://")
-            ):
-                raise ValueError("DATABASE_URL must be a PostgreSQL connection URL.")
             for name, (configured, private) in private_locations.items():
                 if name == "DATABASE_PATH" and self.database_url is not None:
                     continue
@@ -181,3 +203,11 @@ def get_settings() -> Settings:
     """Return injected request settings or the cached environment configuration."""
 
     return _runtime_settings.get() or _load_environment_settings()
+
+
+def database_location(settings: Settings) -> str:
+    """Return the shared PostgreSQL URL when configured, otherwise the local path."""
+
+    if settings.database_url:
+        return settings.database_url.get_secret_value()
+    return settings.database_path

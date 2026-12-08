@@ -31,6 +31,8 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pypdf import PdfReader
 
+from app.gcp_api import GCSObjectStore
+
 register_heif_opener(thumbnails=False)
 
 MAX_PDF_PAGES = 500
@@ -641,7 +643,9 @@ def extract_document(
 class DocumentRepository:
     """Persist document metadata/text in SQLite or PostgreSQL and originals separately."""
 
-    def __init__(self, database_path: str, upload_dir: str) -> None:
+    def __init__(
+        self, database_path: str, upload_dir: str, *, gcs_bucket: str | None = None
+    ) -> None:
         self.database_url = (
             database_path
             if database_path.startswith(("postgresql://", "postgres://"))
@@ -655,6 +659,24 @@ class DocumentRepository:
             uploads = Path(__file__).resolve().parent.parent / uploads
         self.database_path = database.resolve() if database is not None else None
         self.upload_dir = uploads.resolve()
+        self.object_store = GCSObjectStore(gcs_bucket) if gcs_bucket else None
+
+    def _store_blob(self, storage_name: str, contents: bytes) -> None:
+        if self.object_store:
+            self.object_store.upload(f"documents/{storage_name}", contents)
+            return
+        self.upload_dir.mkdir(parents=True, exist_ok=True)
+        final_path = self.upload_dir / storage_name
+        temporary_path = self.upload_dir / f".{Path(storage_name).stem}.upload"
+        with temporary_path.open("xb") as file:
+            file.write(contents)
+        temporary_path.replace(final_path)
+
+    def _delete_blob(self, storage_name: str) -> None:
+        if self.object_store:
+            self.object_store.delete(f"documents/{storage_name}")
+        else:
+            (self.upload_dir / storage_name).unlink(missing_ok=True)
 
     def _connect(self) -> Any:
         if self.database_url:
@@ -787,16 +809,11 @@ class DocumentRepository:
         self, extracted: dict[str, Any], data: bytes, *, owner_id: str | None = None
     ) -> dict[str, Any]:
         self.initialize()
-        self.upload_dir.mkdir(parents=True, exist_ok=True)
         document_id = uuid.uuid4().hex
         storage_name = f"{document_id}{extracted['extension']}"
-        final_path = self.upload_dir / storage_name
-        temporary_path = self.upload_dir / f".{document_id}.upload"
         timestamp = utc_now()
         try:
-            with temporary_path.open("xb") as file:
-                file.write(data)
-            temporary_path.replace(final_path)
+            self._store_blob(storage_name, data)
             with self._connection() as connection:
                 connection.execute(
                     """INSERT INTO documents
@@ -820,8 +837,10 @@ class DocumentRepository:
                     ),
                 )
         except Exception:
-            temporary_path.unlink(missing_ok=True)
-            final_path.unlink(missing_ok=True)
+            try:
+                self._delete_blob(storage_name)
+            except Exception:
+                logger.exception("Could not remove an uncommitted document object")
             raise
         document = self.get_document(document_id, include_pages=False)
         assert document is not None
@@ -833,11 +852,8 @@ class DocumentRepository:
         """Atomically create one shared seed document, even during concurrent startup."""
 
         self.initialize()
-        self.upload_dir.mkdir(parents=True, exist_ok=True)
         document_id = uuid.uuid4().hex
         storage_name = f"{document_id}{extracted['extension']}"
-        final_path = self.upload_dir / storage_name
-        temporary_path = self.upload_dir / f".{document_id}.upload"
         timestamp = utc_now()
         created = False
         try:
@@ -877,9 +893,7 @@ class DocumentRepository:
                         ).fetchone()
                 if row is not None:
                     return self._public_row(row, include_pages=False)
-                with temporary_path.open("xb") as file:
-                    file.write(data)
-                temporary_path.replace(final_path)
+                self._store_blob(storage_name, data)
                 connection.execute(
                     """INSERT INTO documents
                     (id, filename, storage_name, extension, media_type, size_bytes, status,
@@ -902,8 +916,10 @@ class DocumentRepository:
                 )
                 created = True
         except Exception:
-            temporary_path.unlink(missing_ok=True)
-            final_path.unlink(missing_ok=True)
+            try:
+                self._delete_blob(storage_name)
+            except Exception:
+                logger.exception("Could not remove an uncommitted seed document object")
             raise
         if created:
             document = self.get_document(document_id, include_pages=False)
@@ -982,6 +998,10 @@ class DocumentRepository:
         return self._public_row(row, include_pages=include_pages) if row else None
 
     def get_storage_path(self, document_id: str) -> Path | None:
+        """Return a local path for development-mode file storage."""
+
+        if self.object_store:
+            return None
         self.initialize()
         with self._connection() as connection:
             row = connection.execute(
@@ -990,6 +1010,19 @@ class DocumentRepository:
         if row is None or not _STORAGE_NAME.fullmatch(row["storage_name"]):
             return None
         return self.upload_dir / row["storage_name"]
+
+    def get_storage_bytes(self, document_id: str) -> bytes | None:
+        self.initialize()
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT storage_name FROM documents WHERE id = ?", (document_id,)
+            ).fetchone()
+        if row is None or not _STORAGE_NAME.fullmatch(row["storage_name"]):
+            return None
+        if self.object_store:
+            return self.object_store.download(f"documents/{row['storage_name']}")
+        path = self.upload_dir / row["storage_name"]
+        return path.read_bytes() if path.is_file() else None
 
     def update_document_extraction(
         self, document_id: str, extracted: dict[str, Any]
@@ -1053,7 +1086,7 @@ class DocumentRepository:
             storage_name = row["storage_name"]
             connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
         if _STORAGE_NAME.fullmatch(storage_name):
-            (self.upload_dir / storage_name).unlink(missing_ok=True)
+            self._delete_blob(storage_name)
         return True
 
 
@@ -1150,7 +1183,11 @@ async def read_uploaded_document(
     from app.config import get_settings
 
     settings = get_settings()
-    repository = DocumentRepository(document_database_location(settings), settings.upload_dir)
+    repository = DocumentRepository(
+        document_database_location(settings),
+        settings.upload_dir,
+        gcs_bucket=settings.gcs_bucket,
+    )
     try:
         if document_id is not None:
             if not document_is_accessible(document_id):
@@ -1229,7 +1266,11 @@ async def list_uploaded_documents() -> str:
     from app.config import get_settings
 
     settings = get_settings()
-    repository = DocumentRepository(document_database_location(settings), settings.upload_dir)
+    repository = DocumentRepository(
+        document_database_location(settings),
+        settings.upload_dir,
+        gcs_bucket=settings.gcs_bucket,
+    )
     documents = filter_accessible_documents(
         await asyncio.to_thread(repository.list_documents)
     )

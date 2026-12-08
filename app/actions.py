@@ -8,25 +8,52 @@ import json
 import re
 import sqlite3
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
+from typing import Any
 
 import httpx
+import psycopg
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
-from app.config import Settings, get_settings
+from app.config import Settings, database_location, get_settings
 
 
 class ActionStore:
     def __init__(self, path: str):
-        self.path = Path(path)
+        self.database_url = path if path.startswith(("postgres://", "postgresql://")) else None
+        self.path = None if self.database_url else Path(path)
 
-    def initialize(self) -> None:
+    @contextmanager
+    def _connection(self) -> Iterator[Any]:
+        if self.database_url:
+            connection = psycopg.connect(self.database_url, connect_timeout=10)
+            try:
+                yield connection
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+            finally:
+                connection.close()
+            return
+        assert self.path is not None
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self.path) as connection:
-            connection.execute("""CREATE TABLE IF NOT EXISTS pending_actions (
+            yield connection
+
+    def _execute(self, connection: Any, query: str, params: tuple = ()) -> Any:
+        if self.database_url:
+            query = query.replace("?", "%s")
+        return connection.execute(query, params)
+
+    def initialize(self) -> None:
+        with self._connection() as connection:
+            self._execute(connection, """CREATE TABLE IF NOT EXISTS pending_actions (
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL,
                 status TEXT NOT NULL, created_at TEXT NOT NULL,
                 result TEXT NOT NULL DEFAULT ''
@@ -35,8 +62,9 @@ class ActionStore:
     def propose(self, kind: str, payload: dict) -> dict:
         self.initialize()
         action_id = uuid.uuid4().hex
-        with sqlite3.connect(self.path) as connection:
-            connection.execute(
+        with self._connection() as connection:
+            self._execute(
+                connection,
                 "INSERT INTO pending_actions (id,kind,payload,status,created_at) "
                 "VALUES (?,?,?,?,?)",
                 (action_id, kind, json.dumps(payload, ensure_ascii=False),
@@ -46,8 +74,9 @@ class ActionStore:
 
     def list_actions(self) -> list[dict]:
         self.initialize()
-        with sqlite3.connect(self.path) as connection:
-            rows = connection.execute(
+        with self._connection() as connection:
+            rows = self._execute(
+                connection,
                 "SELECT id,kind,payload,status,created_at,result FROM pending_actions "
                 "ORDER BY created_at DESC LIMIT 50"
             ).fetchall()
@@ -55,8 +84,9 @@ class ActionStore:
 
     def get(self, action_id: str) -> dict | None:
         self.initialize()
-        with sqlite3.connect(self.path) as connection:
-            row = connection.execute(
+        with self._connection() as connection:
+            row = self._execute(
+                connection,
                 "SELECT id,kind,payload,status,created_at,result FROM pending_actions WHERE id=?",
                 (action_id,),
             ).fetchone()
@@ -71,43 +101,49 @@ class ActionStore:
         """Atomically consume approval before any external call, preventing duplicate sends."""
 
         self.initialize()
-        with sqlite3.connect(self.path) as connection:
-            row = connection.execute(
+        with self._connection() as connection:
+            row = self._execute(
+                connection,
                 "SELECT kind,payload FROM pending_actions WHERE id=? AND status='proposed'",
                 (action_id,),
             ).fetchone()
             if not row:
                 return None
-            changed = connection.execute(
+            changed = self._execute(
+                connection,
                 "UPDATE pending_actions SET status='executing' "
                 "WHERE id=? AND status='proposed'", (action_id,),
             ).rowcount
         return {"kind": row[0], "payload": json.loads(row[1])} if changed else None
 
     def finish(self, action_id: str, status: str, result: str) -> None:
-        with sqlite3.connect(self.path) as connection:
-            connection.execute(
+        with self._connection() as connection:
+            self._execute(
+                connection,
                 "UPDATE pending_actions SET status=?,result=? WHERE id=? AND status='executing'",
                 (status, result[:1000], action_id),
             )
 
     def reject(self, action_id: str) -> bool:
-        with sqlite3.connect(self.path) as connection:
-            return bool(connection.execute(
+        with self._connection() as connection:
+            return bool(self._execute(
+                connection,
                 "UPDATE pending_actions SET status='rejected' "
                 "WHERE id=? AND status='proposed'", (action_id,),
             ).rowcount)
 
     def reject_browser_thread(self, thread_id: str) -> None:
         self.initialize()
-        with sqlite3.connect(self.path) as connection:
-            rows = connection.execute(
+        with self._connection() as connection:
+            rows = self._execute(
+                connection,
                 "SELECT id,payload FROM pending_actions "
                 "WHERE kind='browser_click' AND status='proposed'"
             ).fetchall()
             for action_id, raw in rows:
                 if json.loads(raw).get("thread_id") == thread_id:
-                    connection.execute(
+                    self._execute(
+                        connection,
                         "UPDATE pending_actions SET status='rejected' WHERE id=?", (action_id,)
                     )
 
@@ -234,7 +270,7 @@ def propose_email_send(to: str, subject: str, body: str) -> str:
         return json.dumps({"ok": False, "error": "Invalid recipient address."})
     if not _google_configured(get_settings()):
         return json.dumps({"ok": False, "error": "Google OAuth is not configured."})
-    proposal = ActionStore(get_settings().database_path).propose(
+    proposal = ActionStore(database_location(get_settings())).propose(
         "email_send", {"to": to, "subject": subject, "body": body}
     )
     return json.dumps({"ok": True, "action": proposal}, ensure_ascii=False)
@@ -249,7 +285,7 @@ def propose_email_draft(to: str, subject: str, body: str) -> str:
         return json.dumps({"ok": False, "error": "Invalid recipient address."})
     if not _google_configured(get_settings()):
         return json.dumps({"ok": False, "error": "Google OAuth is not configured."})
-    proposal = ActionStore(get_settings().database_path).propose(
+    proposal = ActionStore(database_location(get_settings())).propose(
         "email_draft", {"to": to, "subject": subject, "body": body}
     )
     return json.dumps({"ok": True, "action": proposal}, ensure_ascii=False)
@@ -276,7 +312,7 @@ async def propose_calendar_event(title: str, start: datetime, end: datetime,
     ))
     if not conflicts.get("ok"):
         return json.dumps({"ok": False, "error": "Could not check calendar conflicts."})
-    proposal = ActionStore(get_settings().database_path).propose(
+    proposal = ActionStore(database_location(get_settings())).propose(
         "calendar_create", {"title": title, "start": start.isoformat(),
                             "end": end.isoformat(), "description": description}
     )
@@ -296,7 +332,7 @@ def propose_task_create(title: str, body: str = "") -> str:
     settings = get_settings()
     if not settings.github_token or not settings.github_task_repo:
         return json.dumps({"ok": False, "error": "GitHub task settings are not configured."})
-    proposal = ActionStore(settings.database_path).propose(
+    proposal = ActionStore(database_location(settings)).propose(
         "task_create", {"title": title, "body": body}
     )
     return json.dumps({"ok": True, "action": proposal}, ensure_ascii=False)
@@ -322,7 +358,7 @@ def propose_task_update(number: int, title: str | None = None,
     settings = get_settings()
     if not settings.github_token or not settings.github_task_repo:
         return json.dumps({"ok": False, "error": "GitHub task settings are not configured."})
-    proposal = ActionStore(settings.database_path).propose("task_update", values)
+    proposal = ActionStore(database_location(settings)).propose("task_update", values)
     return json.dumps({"ok": True, "action": proposal}, ensure_ascii=False)
 
 
@@ -337,7 +373,7 @@ def propose_telegram_notification(text: str) -> str:
     settings = get_settings()
     if not settings.telegram_bot_token or not settings.telegram_chat_id:
         return json.dumps({"ok": False, "error": "Telegram settings are not configured."})
-    proposal = ActionStore(settings.database_path).propose(
+    proposal = ActionStore(database_location(settings)).propose(
         "telegram_send", {"text": text}
     )
     return json.dumps({"ok": True, "action": proposal}, ensure_ascii=False)

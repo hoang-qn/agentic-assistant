@@ -1,40 +1,104 @@
 # Deploy bản demo công khai lên Cloud Run + Cloud SQL
 
 Bản deploy này chạy ứng dụng ở chế độ giới hạn `DEMO_MODE`. Cloud SQL for PostgreSQL lưu cuộc
-trò chuyện, lịch sử tin nhắn, quyền sở hữu phiên khách, hạn mức sử dụng hằng ngày, metadata tài liệu
-và văn bản đã trích xuất. Ngữ cảnh của model được dựng lại từ lịch sử đã lưu mỗi khi có yêu cầu.
-Bản demo có một sổ tay nhân sự giả lập được đóng gói trong image và lập chỉ mục khi instance khởi
-động; file gốc do người dùng tải lên và chỉ mục Chroma nằm trên ổ đĩa tạm của Cloud Run. Khách và tài khoản đều có
-thể chọn model Gemini và tải tối đa 5 tài liệu, mỗi tệp tối đa 10 MB. Tài liệu riêng được
-tách theo trình duyệt khách hoặc tài khoản đăng nhập; tài liệu mẫu chỉ đọc. Ổ đĩa tạm có thể
-bị xóa khi instance khởi động lại hoặc deploy revision mới, vì vậy không tải tài liệu nhạy
-cảm hoặc cần lưu lâu dài. Ghi nhớ, MCP và các hành động vẫn tắt trong demo.
+trò chuyện, quota, metadata/văn bản tài liệu và vector index `pgvector`; Google Cloud Storage lưu
+file gốc. Cloud Tasks xử lý OCR và lập chỉ mục sau khi upload. Ngữ cảnh của model được dựng lại từ
+lịch sử đã lưu mỗi khi có yêu cầu. Bản demo có một sổ tay nhân sự giả lập được đóng gói trong image.
+Khách và tài khoản đều có thể chọn model Gemini và tải tối đa 5 tài liệu, mỗi tệp tối đa 10 MB.
+Tài liệu riêng được tách theo trình duyệt khách hoặc tài khoản đăng nhập; tài liệu mẫu chỉ đọc.
+Model cache nằm trên ổ tạm và có thể cần tải lại sau khi instance khởi động lại. Ghi nhớ, MCP và
+các hành động vẫn tắt trong demo.
 
 Tài liệu hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG/JPG/WEBP/TIFF/BMP/HEIC/HEIF. PDF có text được trích xuất
 trực tiếp; trang scan và ảnh được OCR bằng PaddleOCR PP-OCRv6 tiny tiếng Việt trên CPU, với
 Tesseract tiếng Việt/Anh làm fallback. Không cần GPU hoặc API key. `OCR_ENGINE=auto` (mặc định)
 ưu tiên PaddleOCR, `OCR_ENGINE=paddle` bắt buộc PaddleOCR, còn `OCR_ENGINE=tesseract` chỉ dùng
 Tesseract. PaddleOCR tải model ở lần OCR đầu tiên và cache trên ổ tạm từng instance; lần đầu có
-thể lâu hơn. Mỗi PDF chỉ OCR tối đa 15 trang scan, mỗi ảnh tối đa 40 megapixel. OCR chạy trong request tải
-tệp nên phù hợp với tài liệu demo ngắn; PDF dài hoặc nhiều ảnh tải cùng lúc có thể mất lâu hơn.
+thể lâu hơn. Mỗi PDF chỉ OCR tối đa 15 trang scan, mỗi ảnh tối đa 40 megapixel. Upload trả về
+trước; Cloud Tasks xử lý OCR và lập chỉ mục ở background, nên tài liệu có thể hiện trạng thái
+`pending` trong lúc worker xử lý.
 
 ## Trước khi deploy
 
-1. Tạo instance Cloud SQL for PostgreSQL trong cùng project với Cloud Run. Tạo database
-   `agentic_assistant`, user `agentic_app` có quyền tạo bảng và index trong schema `public`,
-cấp `roles/cloudsql.client` cho service account runtime, và ghi lại Instance connection name.
-Lưu URL kết nối socket Cloud SQL vào
-   `.secrets/cloud-sql-url` (đã được Git bỏ qua), theo dạng
-   `postgresql://agentic_app:URL_ENCODED_PASSWORD@/agentic_assistant?host=/cloudsql/PROJECT:REGION:INSTANCE`.
+1. Dùng instance Cloud SQL hiện có `agentic-prod-db` trong project `agentic-assistant-demo`,
+   region `asia-southeast1`. Tạo database `agentic_assistant` và user `agentic_app`. Trong
+   Cloud SQL Studio, chọn database đó và cấp
+   quyền tạo bảng/index trong schema `public` bằng user quản trị:
+
+   ```sql
+   GRANT USAGE, CREATE ON SCHEMA public TO agentic_app;
+   ```
+
+   Cấp `roles/cloudsql.client` cho service account runtime. Instance connection name là
+   `agentic-assistant-demo:asia-southeast1:agentic-prod-db`. Lưu URL kết nối socket Cloud SQL
+   vào `.secrets/cloud-sql-url` (đã được Git bỏ qua), thay `URL_ENCODED_PASSWORD` bằng mật khẩu
+   user `agentic_app` đã URL-encode:
+
+   `postgresql://agentic_app:URL_ENCODED_PASSWORD@/agentic_assistant?host=/cloudsql/agentic-assistant-demo:asia-southeast1:agentic-prod-db`
+
    Không đưa password vào Git.
 2. Chuẩn bị Gemini API key. Tavily API key là tùy chọn, chỉ cần nếu muốn bật tìm kiếm web.
 3. Cài Google Cloud CLI, đăng nhập, chọn project GCP có billing và chạy:
-   `gcloud config set project YOUR_PROJECT_ID`.
+   `gcloud config set project agentic-assistant-demo`.
 4. Bật các API Cloud Run, Cloud Build, Artifact Registry và Secret Manager:
 
    ```bash
    gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
-     artifactregistry.googleapis.com secretmanager.googleapis.com sqladmin.googleapis.com
+     artifactregistry.googleapis.com secretmanager.googleapis.com sqladmin.googleapis.com \
+     storage.googleapis.com cloudtasks.googleapis.com
+   ```
+
+5. Tạo bucket riêng tư cho file gốc và cấp quyền cho Cloud Run runtime service account:
+
+   ```bash
+   PROJECT_ID=$(gcloud config get-value project)
+   PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+   BUCKET_NAME="${PROJECT_ID}-documents-${PROJECT_NUMBER}"
+   RUNTIME_SA="agentic-demo@$PROJECT_ID.iam.gserviceaccount.com"
+   gcloud storage buckets create "gs://$BUCKET_NAME" \
+     --project="$PROJECT_ID" --location=asia-southeast1 \
+     --uniform-bucket-level-access --public-access-prevention
+   gcloud storage buckets add-iam-policy-binding "gs://$BUCKET_NAME" \
+     --member="serviceAccount:$RUNTIME_SA" --role=roles/storage.objectAdmin
+   ```
+
+6. Tạo Cloud Tasks queue và service account riêng để xác thực worker:
+
+   ```bash
+   PROJECT_ID=$(gcloud config get-value project)
+   PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+   RUNTIME_SA="agentic-demo@$PROJECT_ID.iam.gserviceaccount.com"
+   TASK_SA="agentic-task-invoker@$PROJECT_ID.iam.gserviceaccount.com"
+   gcloud tasks queues create document-processing \
+     --project="$PROJECT_ID" --location=asia-southeast1 \
+     --max-attempts=5 --min-backoff=10s --max-backoff=300s --max-doublings=5 \
+     --max-dispatches-per-second=1 --max-concurrent-dispatches=1
+   gcloud iam service-accounts create agentic-task-invoker \
+     --project="$PROJECT_ID" --display-name='Document task invoker'
+   gcloud tasks queues add-iam-policy-binding document-processing \
+     --project="$PROJECT_ID" --location=asia-southeast1 \
+     --member="serviceAccount:$RUNTIME_SA" --role=roles/cloudtasks.enqueuer
+   gcloud iam service-accounts add-iam-policy-binding "$TASK_SA" \
+     --project="$PROJECT_ID" --member="serviceAccount:$RUNTIME_SA" \
+     --role=roles/iam.serviceAccountUser
+   gcloud iam service-accounts add-iam-policy-binding "$TASK_SA" \
+     --project="$PROJECT_ID" \
+     --member="serviceAccount:service-$PROJECT_NUMBER@gcp-sa-cloudtasks.iam.gserviceaccount.com" \
+     --role=roles/iam.serviceAccountUser
+   gcloud run services add-iam-policy-binding agentic-assistant-demo \
+     --project="$PROJECT_ID" --region=asia-southeast1 \
+     --member="serviceAccount:$TASK_SA" --role=roles/run.invoker
+   ```
+
+   Chạy lệnh này sau khi service Cloud Run đã tồn tại. Endpoint worker kiểm tra OIDC token
+   của `TASK_SA`; không gửi task secret trong request body.
+
+7. Trong Cloud SQL Studio, chọn database `agentic_assistant` và tạo extension `pgvector` bằng
+   user quản trị `postgres`. Cloud SQL chỉ cho thành viên `cloudsqlsuperuser` tạo extension;
+   runtime sẽ dùng extension đã được cài sẵn:
+
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS vector;
    ```
 
 ## Tạo secrets
@@ -84,32 +148,35 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
 
 ## Deploy
 
-Chạy lệnh từ thư mục gốc của repository. Khi deploy từ source, Cloud Run sẽ dùng
-Dockerfile trong project. Quá trình build có thể mất vài phút vì ứng dụng có các thư
-viện xử lý tài liệu và truy xuất dữ liệu. Nếu Docker đang chạy trên máy, bạn có thể
-kiểm tra image trước bằng `docker build -t agentic-assistant-demo .`.
+Chạy từ thư mục gốc. Đặt `BUCKET_NAME` thành bucket vừa tạo. Lệnh cập nhật cấu hình service
+hiện có, giữ nguyên secrets đã gắn, đồng thời bật GCS, pgvector và Cloud Tasks. Cloud Tasks target
+URL là URL ổn định của service Cloud Run.
 
 ```bash
+PROJECT_ID=agentic-assistant-demo
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+BUCKET_NAME="${PROJECT_ID}-documents-${PROJECT_NUMBER}"
+SERVICE_URL=$(gcloud run services describe agentic-assistant-demo \
+  --project="$PROJECT_ID" --region=asia-southeast1 --format='value(status.url)')
+TASK_SA="agentic-task-invoker@$PROJECT_ID.iam.gserviceaccount.com"
+
 gcloud run deploy agentic-assistant-demo --source . \
-  --region asia-southeast1 \
-  --add-cloudsql-instances=YOUR_PROJECT_ID:asia-southeast1:YOUR_CLOUD_SQL_INSTANCE \
-  --service-account="agentic-demo@$(gcloud config get-value project).iam.gserviceaccount.com" \
+  --project="$PROJECT_ID" --region=asia-southeast1 \
+  --add-cloudsql-instances="$PROJECT_ID:asia-southeast1:agentic-prod-db" \
+  --service-account="agentic-demo@$PROJECT_ID.iam.gserviceaccount.com" \
   --allow-unauthenticated \
   --min-instances=0 --max-instances=1 --concurrency=8 \
-  --cpu=1 --memory=4Gi --timeout=300 \
-  --set-env-vars='DEMO_MODE=true,DEMO_COOKIE_SECURE=true,DEMO_DAILY_CHATS_PER_VISITOR=5,DEMO_DAILY_CHATS_TOTAL=50,DEMO_DAILY_CONVERSATIONS_PER_VISITOR=5,DEMO_DAILY_CONVERSATIONS_TOTAL=50,DEMO_MAX_DOCUMENTS_PER_OWNER=5,DATABASE_PATH=/tmp/agentic-demo/app.db,UPLOAD_DIR=/tmp/agentic-demo/uploads,RAG_STORE_DIR=/tmp/agentic-demo/chroma,GEMINI_MODEL=gemini-3.1-flash-lite,RAG_RERANK_ENABLED=true,RAG_RERANKER_MODEL=BAAI/bge-reranker-v2-m3-int8,RAG_SEARCH_TIMEOUT_SECONDS=90' \
-  --set-secrets='DATABASE_URL=agentic-demo-database-url:latest,GEMINI_API_KEY=agentic-demo-gemini-key:latest'
+  --cpu=1 --memory=4Gi --timeout=900 \
+  --update-env-vars="GCS_BUCKET=$BUCKET_NAME,RAG_VECTOR_BACKEND=pgvector,RAG_EMBEDDING_DIMENSIONS=384,CLOUD_TASKS_PROJECT=$PROJECT_ID,CLOUD_TASKS_LOCATION=asia-southeast1,CLOUD_TASKS_QUEUE=document-processing,CLOUD_TASKS_TARGET_URL=$SERVICE_URL,CLOUD_TASKS_SERVICE_ACCOUNT=$TASK_SA"
 ```
 
-Nếu Tavily đã được cấu hình, thêm `,TAVILY_API_KEY=agentic-demo-tavily-key:latest` vào
-giá trị của `--set-secrets`. Deploy từ source sử dụng Cloud Build và Artifact Registry;
+Nếu cần bật Tavily, thêm `--update-secrets=TAVILY_API_KEY=agentic-demo-tavily-key:latest`.
+Deploy từ source sử dụng Cloud Build và Artifact Registry;
 hãy theo dõi mức sử dụng của các dịch vụ đó cùng Cloud Run và Cloud SQL.
 
-CI/CD cũng đặt `--max-instances=1`. Cloud Run vẫn tự tăng/giảm trong phạm vi 0–1 instance;
-không tự mở rộng thành nhiều instance. Lý do là tài liệu tải lên và chỉ mục Chroma đang nằm
-trên ổ tạm riêng của từng instance. Nếu tăng số instance ngay, một lượt chat có thể được gửi
-đến instance không chứa tài liệu vừa tải lên. Muốn mở rộng nhiều instance cần chuyển tài liệu
-và chỉ mục sang kho dùng chung trước, rồi cập nhật cả lệnh deploy và workflow CI/CD.
+CI/CD hiện giữ `--max-instances=1` để giới hạn tải và chi phí. File và vector index đã dùng kho
+dùng chung nên không còn phụ thuộc vào filesystem từng instance; có thể tăng giới hạn sau khi đo
+tải OCR, truy vấn pgvector và mức dùng Cloud SQL.
 
 ## Bật đăng ký và đăng nhập (Firebase Authentication)
 
@@ -136,10 +203,8 @@ gcloud run services update agentic-assistant-demo \
 ```
 
 Nếu chưa có UID chủ, có thể bật ba biến `FIREBASE_*` trước, tạo tài khoản, rồi thêm
-`OWNER_FIREBASE_UID` bằng lệnh update tiếp theo. Bật auth không tự mở các chức năng ghi
-dữ liệu của bản demo: tài liệu được lưu tạm trên Cloud Run và tách theo chủ sở hữu; memory,
-MCP và action vẫn bị khóa. Hãy dùng object storage bền vững trước khi nhận tài liệu cần
-được giữ qua các lần khởi động lại hoặc deploy.
+`OWNER_FIREBASE_UID` bằng lệnh update tiếp theo. Bản demo vẫn khóa memory, MCP và action;
+file gốc được lưu trong bucket GCS riêng tư sau khi hoàn tất cấu hình deploy ở trên.
 
 ### Trang quản trị demo
 
@@ -251,6 +316,6 @@ gcloud run services logs read agentic-assistant-demo --region asia-southeast1 --
 Không dán database URL hay API key vào log hoặc tin nhắn hỗ trợ.
 
 Container lắng nghe trên cổng `$PORT` do Cloud Run cung cấp. Hệ thống tệp trong container
-chỉ là tạm thời; cuộc trò chuyện, hạn mức, metadata tài liệu và văn bản đã trích xuất được lưu ở
-Cloud SQL nên còn tồn tại khi Cloud Run thay thế instance. File gốc tải lên và chỉ mục Chroma vẫn
-có thể mất khi instance khởi động lại hoặc deploy revision mới.
+chỉ dùng cho cache model; cuộc trò chuyện, hạn mức, metadata/văn bản tài liệu, memory, action
+và vector index được lưu ở Cloud SQL. File gốc nằm trong bucket GCS riêng tư. Các file cũ từng
+nằm trên ổ tạm của Cloud Run không được tự khôi phục khi deploy; cần tải lại nếu còn cần dùng.

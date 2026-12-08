@@ -1,4 +1,4 @@
-"""Private, opt-in long-term memory stored in the application's local SQLite database."""
+"""Private, opt-in long-term memory stored in SQLite locally or PostgreSQL in cloud."""
 
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+import psycopg
 from langchain_core.tools import tool
+from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MemoryCategory = Literal["preference", "fact", "project", "context"]
@@ -41,6 +43,23 @@ _SENSITIVE_PATTERNS = (
 
 class SensitiveMemoryError(ValueError):
     """Raised when a memory looks like a credential or highly sensitive identifier."""
+
+
+class _PostgresMemoryConnection:
+    def __init__(self, url: str) -> None:
+        self.raw = psycopg.connect(url, row_factory=dict_row, connect_timeout=10)
+
+    def execute(self, query: str, params: Any = None) -> Any:
+        return self.raw.execute(query.replace("?", "%s"), params)
+
+    def commit(self) -> None:
+        self.raw.commit()
+
+    def rollback(self) -> None:
+        self.raw.rollback()
+
+    def close(self) -> None:
+        self.raw.close()
 
 
 def validate_memory_key(value: str) -> str:
@@ -80,13 +99,24 @@ class MemoryRepository:
     """Persist explicitly approved memories with a stable per-key update path."""
 
     def __init__(self, database_path: str, *, user_id: str = LOCAL_USER_ID) -> None:
-        path = Path(database_path).expanduser()
-        if not path.is_absolute():
-            path = Path(__file__).resolve().parent.parent / path
-        self.database_path = path.resolve()
+        self.database_url = (
+            database_path
+            if database_path.startswith(("postgres://", "postgresql://"))
+            else None
+        )
+        if self.database_url:
+            self.database_path = None
+        else:
+            path = Path(database_path).expanduser()
+            if not path.is_absolute():
+                path = Path(__file__).resolve().parent.parent / path
+            self.database_path = path.resolve()
         self.user_id = user_id
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self) -> Any:
+        if self.database_url:
+            return _PostgresMemoryConnection(self.database_url)
+        assert self.database_path is not None
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self.database_path, timeout=15)
         connection.row_factory = sqlite3.Row
@@ -95,7 +125,7 @@ class MemoryRepository:
         return connection
 
     @contextmanager
-    def _connection(self) -> Iterator[sqlite3.Connection]:
+    def _connection(self) -> Iterator[Any]:
         connection = self._connect()
         try:
             yield connection
@@ -108,7 +138,8 @@ class MemoryRepository:
 
     def initialize(self) -> None:
         with self._connection() as connection:
-            connection.execute("PRAGMA journal_mode = WAL")
+            if not self.database_url:
+                connection.execute("PRAGMA journal_mode = WAL")
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS memories (
@@ -131,7 +162,7 @@ class MemoryRepository:
             )
 
     @staticmethod
-    def _public(row: sqlite3.Row) -> dict[str, Any]:
+    def _public(row: Any) -> dict[str, Any]:
         return {
             "id": row["id"],
             "key": row["memory_key"],
@@ -143,10 +174,11 @@ class MemoryRepository:
 
     def list_memories(self) -> list[dict[str, Any]]:
         self.initialize()
+        ordering = "LOWER(memory_key)" if self.database_url else "memory_key COLLATE NOCASE"
         with self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM memories WHERE user_id = ? "
-                "ORDER BY updated_at DESC, memory_key COLLATE NOCASE",
+                f"ORDER BY updated_at DESC, {ordering}",
                 (self.user_id,),
             ).fetchall()
         return [self._public(row) for row in rows]
@@ -312,7 +344,7 @@ async def save_user_memory(memory_key: str, category: MemoryCategory, content: s
 
     import json
 
-    from app.config import get_settings
+    from app.config import database_location, get_settings
 
     if not await _memory_write_authorized():
         return json.dumps(
@@ -322,7 +354,7 @@ async def save_user_memory(memory_key: str, category: MemoryCategory, content: s
     try:
         settings = get_settings()
         saved = await asyncio.to_thread(
-            MemoryRepository(settings.database_path).upsert_memory,
+            MemoryRepository(database_location(settings)).upsert_memory,
             memory_key,
             content,
             category,
@@ -338,7 +370,7 @@ async def forget_user_memory(memory_key: str) -> str:
 
     import json
 
-    from app.config import get_settings
+    from app.config import database_location, get_settings
 
     if not await _memory_write_authorized():
         return json.dumps(
@@ -348,7 +380,7 @@ async def forget_user_memory(memory_key: str) -> str:
     try:
         settings = get_settings()
         deleted = await asyncio.to_thread(
-            MemoryRepository(settings.database_path).delete_memory_by_key, memory_key
+            MemoryRepository(database_location(settings)).delete_memory_by_key, memory_key
         )
         return json.dumps({"ok": True, "deleted": deleted}, ensure_ascii=False)
     except ValueError as error:

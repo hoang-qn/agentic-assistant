@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
+import psycopg
 from fastapi import BackgroundTasks, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -31,7 +32,7 @@ from app.admin import AdminRepository
 from app.agent import MissingAPIKeyError, MissingGeminiAPIKeyError
 from app.auth import SESSION_SECONDS, AuthStore, FirebaseTokenVerifier
 from app.browser import browser_sessions
-from app.config import Settings, gemini_chat_model_options, get_settings
+from app.config import Settings, database_location, gemini_chat_model_options, get_settings
 from app.demo import DemoStore, visitor_hash
 from app.demo_corpus import ensure_demo_corpus
 from app.documents import (
@@ -44,9 +45,9 @@ from app.documents import (
     sanitize_filename,
     set_document_access_scope,
 )
+from app.gcp_tasks import CloudTasksQueue, verify_cloud_tasks_oidc
 from app.gemini_media import (
     MAX_DIRECT_ATTACHMENTS,
-    MAX_DIRECT_IMAGE_BYTES,
     MAX_DIRECT_MEDIA_BYTES,
     GeminiMediaError,
     answer_from_media,
@@ -242,15 +243,15 @@ def index_document_in_background(
     document_store: DocumentRepository,
     rag_index: RagIndex,
     document_id: str,
-) -> None:
-    """Index one uploaded document and persist only a safe failure message."""
+) -> bool:
+    """Index one document and persist only a safe failure message."""
 
     try:
         if not document_store.set_rag_status(document_id, "indexing"):
-            return
+            return True
         document = document_store.get_document(document_id, include_pages=True)
         if document is None:
-            return
+            return True
         chunks = rag_index.index_document(document)
         if not chunks:
             raise RagError("The document contains no indexable text.")
@@ -262,6 +263,7 @@ def index_document_in_background(
                 logger, logging.INFO, "rag.index", document_id=document_id,
                 status="indexed", chunks=len(chunks),
             )
+        return True
     except Exception:
         logger.exception("Could not index uploaded document %s", document_id)
         document_store.set_rag_status(
@@ -269,34 +271,50 @@ def index_document_in_background(
             "error",
             error="Không thể lập chỉ mục. Hãy thử lại hoặc kiểm tra cấu hình model embedding.",
         )
+        return False
 
 
-def process_visual_document_in_background(
+def process_uploaded_document(
     document_store: DocumentRepository,
     rag_index: RagIndex,
     document_id: str,
-) -> None:
-    """Run OCR after a small visual file is saved, then add it to the RAG index."""
+) -> bool:
+    """Run OCR and index a stored document; safe to retry as a Cloud Tasks job."""
 
-    document = document_store.get_document(document_id, include_pages=False)
-    path = document_store.get_storage_path(document_id)
-    if document is None or path is None or not path.is_file():
-        return
+    document = document_store.get_document(document_id, include_pages=True)
+    if document is None:
+        return True
+    if document.get("rag_status") == "indexed":
+        return True
+    document_store.set_rag_status(document_id, "indexing")
     try:
-        extracted = extract_document(document["filename"], path.read_bytes())
-        if not document_store.update_document_extraction(document_id, extracted):
-            return
+        contents = document_store.get_storage_bytes(document_id)
+        if contents is not None:
+            extracted = extract_document(document["filename"], contents, run_ocr=True)
+            if not document_store.update_document_extraction(document_id, extracted):
+                return True
+        elif not any(str(page.get("text", "")).strip() for page in document.get("pages", [])):
+            document_store.set_rag_status(
+                document_id,
+                "error",
+                error="Không tìm thấy file gốc để OCR. Hãy tải tài liệu lên lại.",
+            )
+            return True
     except DocumentProcessingError as error:
-        logger.warning("OCR failed for uploaded document %s: %s", document_id, error.code)
-        document_store.set_rag_status(document_id, "error", error=str(error))
-        return
+        logger.warning("Document extraction failed for %s: %s", document_id, error.code)
+        document_store.set_rag_status(
+            document_id,
+            "error",
+            error="Không thể trích xuất nội dung tài liệu. Hãy tải bản rõ hơn lên.",
+        )
+        return True
     except Exception:
-        logger.exception("OCR processing failed for uploaded document %s", document_id)
+        logger.exception("Document extraction failed for %s", document_id)
         document_store.set_rag_status(
             document_id, "error", error="Không thể xử lý OCR cho tài liệu này."
         )
-        return
-    index_document_in_background(document_store, rag_index, document_id)
+        return False
+    return index_document_in_background(document_store, rag_index, document_id)
 
 
 def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None = None) -> FastAPI:
@@ -310,7 +328,7 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         from app.postgres import PostgresConversationStore, PostgresDemoStore
 
         conversation_store = PostgresConversationStore(database_url)
-        demo_store = PostgresDemoStore(database_url)
+        demo_store = PostgresDemoStore(database_url) if app_settings.demo_mode else None
     else:
         conversation_store = ConversationStore(app_settings.database_path)
         demo_store = DemoStore(app_settings.database_path) if app_settings.demo_mode else None
@@ -324,11 +342,50 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         if auth_enabled and app_settings.firebase_project_id else None
     )
     document_store = DocumentRepository(
-        document_database_location(app_settings), app_settings.upload_dir
+        document_database_location(app_settings),
+        app_settings.upload_dir,
+        gcs_bucket=app_settings.gcs_bucket,
     )
     document_index = rag_index or get_rag_index(app_settings)
-    memory_store = MemoryRepository(app_settings.database_path)
-    action_store = ActionStore(app_settings.database_path)
+    memory_store = MemoryRepository(database_location(app_settings))
+    action_store = ActionStore(database_location(app_settings))
+    task_queue = (
+        CloudTasksQueue(
+            project=app_settings.cloud_tasks_project or "",
+            location=app_settings.cloud_tasks_location,
+            queue=app_settings.cloud_tasks_queue or "",
+            target_url=app_settings.cloud_tasks_target_url or "",
+            service_account=app_settings.cloud_tasks_service_account or "",
+        )
+        if app_settings.cloud_tasks_queue else None
+    )
+
+    async def schedule_document_work(
+        document_id: str, background_tasks: BackgroundTasks | None = None
+    ) -> None:
+        if task_queue:
+            try:
+                await asyncio.to_thread(task_queue.enqueue_document, document_id)
+            except Exception as error:
+                logger.exception("Could not queue processing for document %s", document_id)
+                raise HTTPException(
+                    status_code=503,
+                    detail="Chưa thể đưa tài liệu vào hàng đợi xử lý. Hãy thử lại sau.",
+                ) from error
+        elif background_tasks is not None:
+            background_tasks.add_task(
+                process_uploaded_document, document_store, document_index, document_id
+            )
+        else:
+            task = asyncio.create_task(asyncio.to_thread(
+                process_uploaded_document, document_store, document_index, document_id
+            ))
+            application.state.document_index_tasks.add(task)
+            application.state.document_index_ids.add(document_id)
+            def clear_index_task(done_task, queued_id=document_id):
+                application.state.document_index_tasks.discard(done_task)
+                application.state.document_index_ids.discard(queued_id)
+            task.add_done_callback(clear_index_task)
 
     async def cleanup_expired_demo_conversations() -> None:
         assert demo_store is not None
@@ -384,6 +441,8 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         if auth_store:
             await asyncio.to_thread(auth_store.initialize)
         await asyncio.to_thread(document_store.initialize)
+        if hasattr(document_index, "initialize"):
+            await asyncio.to_thread(document_index.initialize)
         await asyncio.to_thread(memory_store.initialize)
         await asyncio.to_thread(action_store.initialize)
         if demo_store:
@@ -404,25 +463,19 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                         logger.exception("Could not clean up expired demo conversations")
 
             demo_cleanup_task = asyncio.create_task(periodic_demo_cleanup())
+        pending_statuses = ("pending",) if task_queue else ("pending", "indexing")
         pending = await asyncio.to_thread(
-            document_store.list_documents_by_rag_status, ("pending", "indexing")
+            document_store.list_documents_by_rag_status, pending_statuses
         )
         for stored in pending:
             if stored["id"] in application.state.document_index_ids:
                 continue
-            if stored["rag_status"] == "indexing":
+            if not task_queue and stored["rag_status"] == "indexing":
                 await asyncio.to_thread(document_store.set_rag_status, stored["id"], "pending")
-            task = asyncio.create_task(
-                asyncio.to_thread(
-                    index_document_in_background, document_store, document_index, stored["id"]
-                )
-            )
-            application.state.document_index_tasks.add(task)
-            application.state.document_index_ids.add(stored["id"])
-            def clear_index_task(done_task, document_id=stored["id"]):
-                application.state.document_index_tasks.discard(done_task)
-                application.state.document_index_ids.discard(document_id)
-            task.add_done_callback(clear_index_task)
+            try:
+                await schedule_document_work(stored["id"])
+            except HTTPException:
+                logger.exception("Could not enqueue pending document %s", stored["id"])
         try:
             yield
         finally:
@@ -440,6 +493,32 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
     application.state.document_store = document_store
     application.state.rag_index = document_index
     application.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @application.post("/internal/tasks/documents/{document_id}", tags=["internal"])
+    async def process_document_task(document_id: str, request: Request) -> dict[str, str]:
+        if task_queue is None:
+            raise HTTPException(status_code=404, detail="Not found.")
+        if not re.fullmatch(r"[a-f0-9]{32}", document_id):
+            raise HTTPException(status_code=404, detail="Not found.")
+        expected_queue = task_queue.queue_path
+        if request.headers.get("x-cloudtasks-queuename") != expected_queue:
+            raise HTTPException(status_code=403, detail="Invalid task source.")
+        authorization = request.headers.get("authorization", "")
+        scheme, _, token = authorization.partition(" ")
+        valid_token = await asyncio.to_thread(
+            verify_cloud_tasks_oidc,
+            token if scheme.lower() == "bearer" else "",
+            audience=task_queue.target_url,
+            service_account=task_queue.service_account,
+        )
+        if not valid_token:
+            raise HTTPException(status_code=401, detail="Invalid task identity.")
+        succeeded = await asyncio.to_thread(
+            process_uploaded_document, document_store, document_index, document_id
+        )
+        if not succeeded:
+            raise HTTPException(status_code=503, detail="Document processing failed; retry task.")
+        return {"id": document_id, "status": "processed"}
 
     @application.middleware("http")
     async def request_observability(request: Request, call_next):
@@ -850,29 +929,17 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                         ),
                     )
                 contents.extend(chunk)
-            extension = Path(filename).suffix.lower()
-            is_image = extension in {
-                ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".heic", ".heif"
-            }
-            defer_ocr = (
-                (extension == ".pdf" and len(contents) <= MAX_DIRECT_MEDIA_BYTES)
-                or (is_image and len(contents) <= MAX_DIRECT_IMAGE_BYTES)
-            )
             extracted = await asyncio.to_thread(
                 extract_document,
                 filename,
                 bytes(contents),
                 file.content_type,
-                run_ocr=not defer_ocr,
+                run_ocr=False,
             )
             stored = await asyncio.to_thread(
                 document_store.save_document, extracted, bytes(contents), owner_id=owner_id
             )
-            processor = (
-                process_visual_document_in_background
-                if defer_ocr else index_document_in_background
-            )
-            background_tasks.add_task(processor, document_store, document_index, stored["id"])
+            await schedule_document_work(stored["id"], background_tasks)
             return stored
         except DocumentProcessingError as error:
             raise HTTPException(status_code=error.status_code, detail=str(error)) from error
@@ -937,9 +1004,7 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         if document is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
         await asyncio.to_thread(document_store.set_rag_status, document_id, "pending")
-        background_tasks.add_task(
-            index_document_in_background, document_store, document_index, document_id
-        )
+        await schedule_document_work(document_id, background_tasks)
         return {"id": document_id, "rag_status": "pending"}
 
     @application.delete("/api/files/{document_id}", tags=["documents"], status_code=204)
@@ -996,7 +1061,7 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 payload.content,
                 payload.category,
             )
-        except sqlite3.IntegrityError as error:
+        except (sqlite3.IntegrityError, psycopg.IntegrityError) as error:
             raise HTTPException(
                 status_code=409, detail="Đã có một ghi nhớ khác dùng mã này."
             ) from error
@@ -1100,12 +1165,14 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                 <= MAX_DIRECT_MEDIA_BYTES
             ):
                 for item in candidate_documents:
-                    path = await asyncio.to_thread(document_store.get_storage_path, item["id"])
-                    if path is None or not path.is_file():
+                    contents = await asyncio.to_thread(
+                        document_store.get_storage_bytes, item["id"]
+                    )
+                    if contents is None:
                         raise HTTPException(
                             status_code=404, detail="Không tìm thấy nội dung tệp đính kèm."
                         )
-                    item["path"] = path
+                    item["content"] = contents
                 direct_media_documents = candidate_documents
         if demo_store and payload.conversation_id:
             require_demo_owner(request, payload.conversation_id)

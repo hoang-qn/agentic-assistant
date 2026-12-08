@@ -13,7 +13,7 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
 from app.actions import ActionStore
-from app.config import get_settings
+from app.config import database_location, get_settings
 
 _thread: ContextVar[str | None] = ContextVar("browser_thread", default=None)
 
@@ -231,7 +231,7 @@ async def browser_propose_click(selector: str) -> str:
 
     try:
         preview = await browser_sessions.preview_click(_current_thread(), selector)
-        proposal = ActionStore(get_settings().database_path).propose("browser_click", preview)
+        proposal = ActionStore(database_location(get_settings())).propose("browser_click", preview)
         return json.dumps({"ok": True, "action": proposal}, ensure_ascii=False)
     except Exception as error:
         return _safe_error(error)

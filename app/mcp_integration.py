@@ -226,9 +226,9 @@ async def agent_mcp_tools(path: Path) -> list[StructuredTool]:
             async def call(_server=server, _name=name, **arguments):
                 if _name not in _server.read_only_tools:
                     from app.actions import ActionStore
-                    from app.config import get_settings
+                    from app.config import database_location, get_settings
 
-                    proposal = ActionStore(get_settings().database_path).propose(
+                    proposal = ActionStore(database_location(get_settings())).propose(
                         "mcp_call", {"server": _server.name, "tool": _name,
                                      "arguments": arguments}
                     )
