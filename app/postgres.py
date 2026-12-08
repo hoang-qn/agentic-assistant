@@ -39,7 +39,7 @@ class _Connection:
 
 
 class PostgresConversationStore(ConversationStore):
-    """Use Neon for visible history while keeping the existing async store API."""
+    """Use Cloud SQL for visible history while keeping the existing async store API."""
 
     def __init__(self, database_url: str) -> None:
         self.database_path = database_url

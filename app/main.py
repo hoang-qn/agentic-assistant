@@ -38,6 +38,7 @@ from app.documents import (
     MAX_DOCUMENT_PREVIEW_CHARS,
     DocumentProcessingError,
     DocumentRepository,
+    document_database_location,
     extract_document,
     reset_document_access_scope,
     sanitize_filename,
@@ -322,7 +323,9 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         FirebaseTokenVerifier(app_settings.firebase_project_id)
         if auth_enabled and app_settings.firebase_project_id else None
     )
-    document_store = DocumentRepository(app_settings.database_path, app_settings.upload_dir)
+    document_store = DocumentRepository(
+        document_database_location(app_settings), app_settings.upload_dir
+    )
     document_index = rag_index or get_rag_index(app_settings)
     memory_store = MemoryRepository(app_settings.database_path)
     action_store = ActionStore(app_settings.database_path)

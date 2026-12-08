@@ -1537,10 +1537,16 @@ async def stream_conversation_response(
     document_evidence: str | None = None
     mandatory_document_failure: str | None = None
     try:
-        from app.documents import DocumentRepository, filter_accessible_documents
+        from app.documents import (
+            DocumentRepository,
+            document_database_location,
+            filter_accessible_documents,
+        )
         from app.knowledge import search_knowledge_base
 
-        document_repository = DocumentRepository(settings.database_path, settings.upload_dir)
+        document_repository = DocumentRepository(
+            document_database_location(settings), settings.upload_dir
+        )
         document_tool_selected = any(
             getattr(item, "name", None) == "search_knowledge_base"
             for item in available_tools
@@ -2137,7 +2143,7 @@ async def delete_conversation_checkpoint(database_path: str, thread_id: str) -> 
 
 @asynccontextmanager
 async def open_checkpointer(database_path: str) -> AsyncIterator[Any]:
-    """Use durable SQLite locally; cloud requests replay durable Neon history."""
+    """Use durable SQLite locally; cloud requests replay durable PostgreSQL history."""
 
     if database_path.startswith(("postgresql://", "postgres://")):
         from langgraph.checkpoint.memory import MemorySaver

@@ -10,7 +10,11 @@ from typing import Any
 from langchain_core.tools import tool
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.documents import DocumentRepository, filter_accessible_documents
+from app.documents import (
+    DocumentRepository,
+    document_database_location,
+    filter_accessible_documents,
+)
 from app.rag import RagError, RetrievedChunk, get_rag_index, select_relevant_chunks
 
 
@@ -82,7 +86,7 @@ async def search_knowledge_base(
     from app.config import get_settings
 
     settings = get_settings()
-    repository = DocumentRepository(settings.database_path, settings.upload_dir)
+    repository = DocumentRepository(document_database_location(settings), settings.upload_dir)
     try:
         available = await asyncio.to_thread(repository.list_documents_by_rag_status, ("indexed",))
         available = filter_accessible_documents(available)

@@ -72,4 +72,5 @@ jobs:
             --cpu=1
             --memory=4Gi
             --timeout=300
+            --add-cloudsql-instances=agentic-assistant-demo:asia-southeast1:agentic-prod-db
             --update-env-vars=RAG_RERANK_ENABLED=true,RAG_RERANKER_MODEL=BAAI/bge-reranker-v2-m3-int8,RAG_SEARCH_TIMEOUT_SECONDS=90

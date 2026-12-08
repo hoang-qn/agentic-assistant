@@ -22,12 +22,14 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import psycopg
 from docx import Document as DocxDocument
 from langchain_core.tools import tool
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pypdf import PdfReader
+from psycopg.rows import dict_row
 
 register_heif_opener(thumbnails=False)
 
@@ -91,6 +93,25 @@ class DocumentProcessingError(ValueError):
         super().__init__(message)
         self.code = code
         self.status_code = status_code
+
+
+class _DocumentPostgresConnection:
+    """Keep DocumentRepository's SQLite-style placeholders on PostgreSQL."""
+
+    def __init__(self, url: str) -> None:
+        self.raw = psycopg.connect(url, row_factory=dict_row, connect_timeout=10)
+
+    def execute(self, query: str, params: Any = None) -> Any:
+        return self.raw.execute(query.replace("?", "%s"), params)
+
+    def commit(self) -> None:
+        self.raw.commit()
+
+    def rollback(self) -> None:
+        self.raw.rollback()
+
+    def close(self) -> None:
+        self.raw.close()
 
 
 def utc_now() -> str:
@@ -618,19 +639,27 @@ def extract_document(
 
 
 class DocumentRepository:
-    """Persist document metadata/text in SQLite and originals under random internal names."""
+    """Persist document metadata/text in SQLite or PostgreSQL and originals separately."""
 
     def __init__(self, database_path: str, upload_dir: str) -> None:
-        database = Path(database_path).expanduser()
-        if not database.is_absolute():
+        self.database_url = (
+            database_path
+            if database_path.startswith(("postgresql://", "postgres://"))
+            else None
+        )
+        database = None if self.database_url else Path(database_path).expanduser()
+        if database is not None and not database.is_absolute():
             database = Path(__file__).resolve().parent.parent / database
         uploads = Path(upload_dir).expanduser()
         if not uploads.is_absolute():
             uploads = Path(__file__).resolve().parent.parent / uploads
-        self.database_path = database.resolve()
+        self.database_path = database.resolve() if database is not None else None
         self.upload_dir = uploads.resolve()
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self) -> Any:
+        if self.database_url:
+            return _DocumentPostgresConnection(self.database_url)
+        assert self.database_path is not None
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self.database_path, timeout=15)
         connection.row_factory = sqlite3.Row
@@ -639,7 +668,7 @@ class DocumentRepository:
         return connection
 
     @contextmanager
-    def _connection(self) -> Iterator[sqlite3.Connection]:
+    def _connection(self) -> Iterator[Any]:
         connection = self._connect()
         try:
             yield connection
@@ -677,27 +706,41 @@ class DocumentRepository:
                 )
                 """
             )
-            columns = {
-                row["name"] for row in connection.execute("PRAGMA table_info(documents)").fetchall()
-            }
-            if "rag_status" not in columns:
-                connection.execute(
-                    "ALTER TABLE documents ADD COLUMN rag_status TEXT NOT NULL DEFAULT 'pending'"
-                )
-            if "rag_error" not in columns:
-                connection.execute("ALTER TABLE documents ADD COLUMN rag_error TEXT")
-            if "rag_indexed_at" not in columns:
-                connection.execute("ALTER TABLE documents ADD COLUMN rag_indexed_at TEXT")
-            if "owner_id" not in columns:
-                connection.execute("ALTER TABLE documents ADD COLUMN owner_id TEXT")
-            if "is_demo_corpus" not in columns:
-                connection.execute(
-                    "ALTER TABLE documents ADD COLUMN is_demo_corpus INTEGER NOT NULL DEFAULT 0"
-                )
-            if "ocr_used" not in columns:
-                connection.execute(
-                    "ALTER TABLE documents ADD COLUMN ocr_used INTEGER NOT NULL DEFAULT 0"
-                )
+            if self.database_url:
+                for column, definition in (
+                    ("rag_status", "TEXT NOT NULL DEFAULT 'pending'"),
+                    ("rag_error", "TEXT"),
+                    ("rag_indexed_at", "TEXT"),
+                    ("owner_id", "TEXT"),
+                    ("is_demo_corpus", "INTEGER NOT NULL DEFAULT 0"),
+                    ("ocr_used", "INTEGER NOT NULL DEFAULT 0"),
+                ):
+                    connection.execute(
+                        f"ALTER TABLE documents ADD COLUMN IF NOT EXISTS {column} {definition}"
+                    )
+            else:
+                columns = {
+                    row["name"]
+                    for row in connection.execute("PRAGMA table_info(documents)").fetchall()
+                }
+                if "rag_status" not in columns:
+                    connection.execute(
+                        "ALTER TABLE documents ADD COLUMN rag_status TEXT NOT NULL DEFAULT 'pending'"
+                    )
+                if "rag_error" not in columns:
+                    connection.execute("ALTER TABLE documents ADD COLUMN rag_error TEXT")
+                if "rag_indexed_at" not in columns:
+                    connection.execute("ALTER TABLE documents ADD COLUMN rag_indexed_at TEXT")
+                if "owner_id" not in columns:
+                    connection.execute("ALTER TABLE documents ADD COLUMN owner_id TEXT")
+                if "is_demo_corpus" not in columns:
+                    connection.execute(
+                        "ALTER TABLE documents ADD COLUMN is_demo_corpus INTEGER NOT NULL DEFAULT 0"
+                    )
+                if "ocr_used" not in columns:
+                    connection.execute(
+                        "ALTER TABLE documents ADD COLUMN ocr_used INTEGER NOT NULL DEFAULT 0"
+                    )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_documents_created ON documents(created_at DESC)"
             )
@@ -798,8 +841,14 @@ class DocumentRepository:
         created = False
         try:
             with self._connection() as connection:
-                # Serialize the check-and-insert across app workers sharing SQLite.
-                connection.execute("BEGIN IMMEDIATE")
+                # Serialize the check-and-insert across app workers sharing the database.
+                if self.database_url:
+                    connection.execute(
+                        "SELECT pg_advisory_xact_lock(hashtext(?)::bigint)",
+                        ("demo-document-seed",),
+                    )
+                else:
+                    connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute(
                     "SELECT * FROM documents WHERE filename = ? AND is_demo_corpus = 1 "
                     "ORDER BY created_at, id LIMIT 1",
@@ -1007,6 +1056,14 @@ class DocumentRepository:
         return True
 
 
+def document_database_location(settings: Any) -> str:
+    """Use the configured shared PostgreSQL database when the app has one."""
+
+    if settings.database_url:
+        return settings.database_url.get_secret_value()
+    return settings.database_path
+
+
 class ReadDocumentArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
     document_id: str | None = Field(
@@ -1092,7 +1149,7 @@ async def read_uploaded_document(
     from app.config import get_settings
 
     settings = get_settings()
-    repository = DocumentRepository(settings.database_path, settings.upload_dir)
+    repository = DocumentRepository(document_database_location(settings), settings.upload_dir)
     try:
         if document_id is not None:
             if not document_is_accessible(document_id):
@@ -1171,7 +1228,7 @@ async def list_uploaded_documents() -> str:
     from app.config import get_settings
 
     settings = get_settings()
-    repository = DocumentRepository(settings.database_path, settings.upload_dir)
+    repository = DocumentRepository(document_database_location(settings), settings.upload_dir)
     documents = filter_accessible_documents(
         await asyncio.to_thread(repository.list_documents)
     )

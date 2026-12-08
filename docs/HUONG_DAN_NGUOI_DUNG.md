@@ -115,9 +115,9 @@ flowchart LR
 ```
 
 Các thành phần chính gồm FastAPI, LangChain/LangGraph, Gemini, Tavily cho web search,
-FastEmbed và Chroma cho truy xuất tài liệu, PaddleOCR/Tesseract cho OCR, PostgreSQL trên
-Neon cho lịch sử demo, Firebase Authentication cho tài khoản và Google Cloud Run để chạy
-ứng dụng.
+FastEmbed và Chroma cho truy xuất tài liệu, PaddleOCR/Tesseract cho OCR, Cloud SQL for PostgreSQL
+cho lịch sử demo, hạn mức và metadata/văn bản tài liệu, Firebase Authentication cho tài khoản
+và Google Cloud Run để chạy ứng dụng.
 
 ## Gặp trục trặc?
 

@@ -1,10 +1,10 @@
-# Deploy bản demo công khai lên Cloud Run + Neon
+# Deploy bản demo công khai lên Cloud Run + Cloud SQL
 
-Bản deploy này chạy ứng dụng ở chế độ giới hạn `DEMO_MODE`. Neon lưu cuộc trò chuyện,
-lịch sử tin nhắn, quyền sở hữu phiên khách và hạn mức sử dụng hằng ngày. Ngữ cảnh của
-model được dựng lại từ lịch sử đã lưu mỗi khi có yêu cầu. Bản demo có một sổ tay nhân sự
-giả lập được đóng gói trong image và lập chỉ mục khi instance khởi động; nội dung, tài liệu
-người dùng tải lên và Chroma nằm trên ổ đĩa tạm của Cloud Run. Khách và tài khoản đều có
+Bản deploy này chạy ứng dụng ở chế độ giới hạn `DEMO_MODE`. Cloud SQL for PostgreSQL lưu cuộc
+trò chuyện, lịch sử tin nhắn, quyền sở hữu phiên khách, hạn mức sử dụng hằng ngày, metadata tài liệu
+và văn bản đã trích xuất. Ngữ cảnh của model được dựng lại từ lịch sử đã lưu mỗi khi có yêu cầu.
+Bản demo có một sổ tay nhân sự giả lập được đóng gói trong image và lập chỉ mục khi instance khởi
+động; file gốc do người dùng tải lên và chỉ mục Chroma nằm trên ổ đĩa tạm của Cloud Run. Khách và tài khoản đều có
 thể chọn model Gemini và tải tối đa 5 tài liệu, mỗi tệp tối đa 10 MB. Tài liệu riêng được
 tách theo trình duyệt khách hoặc tài khoản đăng nhập; tài liệu mẫu chỉ đọc. Ổ đĩa tạm có thể
 bị xóa khi instance khởi động lại hoặc deploy revision mới, vì vậy không tải tài liệu nhạy
@@ -20,9 +20,13 @@ tệp nên phù hợp với tài liệu demo ngắn; PDF dài hoặc nhiều ả
 
 ## Trước khi deploy
 
-1. Tạo một project PostgreSQL trên Neon. Lưu connection string **pooled**, có
-   `sslmode=require`, thành một dòng trong `.secrets/neon-url`. Giữ kín URL này và nên
-   dùng một database riêng cho bản demo.
+1. Tạo instance Cloud SQL for PostgreSQL trong cùng project với Cloud Run. Tạo database
+   `agentic_assistant`, user `agentic_app` có quyền tạo bảng và index trong schema `public`,
+cấp `roles/cloudsql.client` cho service account runtime, và ghi lại Instance connection name.
+Lưu URL kết nối socket Cloud SQL vào
+   `.secrets/cloud-sql-url` (đã được Git bỏ qua), theo dạng
+   `postgresql://agentic_app:URL_ENCODED_PASSWORD@/agentic_assistant?host=/cloudsql/PROJECT:REGION:INSTANCE`.
+   Không đưa password vào Git.
 2. Chuẩn bị Gemini API key. Tavily API key là tùy chọn, chỉ cần nếu muốn bật tìm kiếm web.
 3. Cài Google Cloud CLI, đăng nhập, chọn project GCP có billing và chạy:
    `gcloud config set project YOUR_PROJECT_ID`.
@@ -30,20 +34,20 @@ tệp nên phù hợp với tài liệu demo ngắn; PDF dài hoặc nhiều ả
 
    ```bash
    gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
-     artifactregistry.googleapis.com secretmanager.googleapis.com
+     artifactregistry.googleapis.com secretmanager.googleapis.com sqladmin.googleapis.com
    ```
 
 ## Tạo secrets
 
-Các lệnh dưới đây đọc Neon URL từ `.secrets/neon-url` (tệp này đã được Git bỏ qua) và
+Các lệnh dưới đây đọc Cloud SQL URL từ `.secrets/cloud-sql-url` (tệp này đã được Git bỏ qua) và
 nhập Gemini key mà không hiện key trên màn hình. Không đặt key vào `--set-env-vars` hay
 đưa key lên Git.
 
 ```bash
-IFS= read -r NEON_URL < .secrets/neon-url
-printf %s "$NEON_URL" | gcloud secrets create agentic-demo-database-url \
+IFS= read -r DATABASE_URL < .secrets/cloud-sql-url
+printf %s "$DATABASE_URL" | gcloud secrets create agentic-demo-database-url \
   --replication-policy=automatic --data-file=-
-unset NEON_URL
+unset DATABASE_URL
 
 read -rs 'GEMINI_KEY?Nhập Gemini API key: '; echo
 printf %s "$GEMINI_KEY" | gcloud secrets create agentic-demo-gemini-key \
@@ -69,6 +73,15 @@ done
 
 Nếu dùng Tavily, cấp cùng quyền trên secret `agentic-demo-tavily-key`.
 
+Cấp quyền Cloud SQL Client cho service account runtime:
+
+```bash
+PROJECT_ID=$(gcloud config get-value project)
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:agentic-demo@$PROJECT_ID.iam.gserviceaccount.com" \
+  --role=roles/cloudsql.client
+```
+
 ## Deploy
 
 Chạy lệnh từ thư mục gốc của repository. Khi deploy từ source, Cloud Run sẽ dùng
@@ -79,6 +92,7 @@ kiểm tra image trước bằng `docker build -t agentic-assistant-demo .`.
 ```bash
 gcloud run deploy agentic-assistant-demo --source . \
   --region asia-southeast1 \
+  --add-cloudsql-instances=YOUR_PROJECT_ID:asia-southeast1:YOUR_CLOUD_SQL_INSTANCE \
   --service-account="agentic-demo@$(gcloud config get-value project).iam.gserviceaccount.com" \
   --allow-unauthenticated \
   --min-instances=0 --max-instances=1 --concurrency=8 \
@@ -89,7 +103,7 @@ gcloud run deploy agentic-assistant-demo --source . \
 
 Nếu Tavily đã được cấu hình, thêm `,TAVILY_API_KEY=agentic-demo-tavily-key:latest` vào
 giá trị của `--set-secrets`. Deploy từ source sử dụng Cloud Build và Artifact Registry;
-hãy theo dõi mức sử dụng của các dịch vụ đó cùng Cloud Run và Neon.
+hãy theo dõi mức sử dụng của các dịch vụ đó cùng Cloud Run và Cloud SQL.
 
 CI/CD cũng đặt `--max-instances=1`. Cloud Run vẫn tự tăng/giảm trong phạm vi 0–1 instance;
 không tự mở rộng thành nhiều instance. Lý do là tài liệu tải lên và chỉ mục Chroma đang nằm
@@ -103,7 +117,7 @@ Tạo Firebase project gắn với Google Cloud project của Cloud Run, thêm W
 **Authentication → Sign-in method → Email/Password** và **Google**. Thêm tên miền chính xác
 của Cloud Run vào **Authentication → Settings → Authorized domains**. Lấy `Project ID`,
 `Web API key` và `authDomain` trong cấu hình Web app. Đây là cấu hình công khai cho SDK;
-Gemini, Tavily và Neon URL vẫn phải nằm trong Secret Manager.
+Gemini, Tavily và database URL vẫn phải nằm trong Secret Manager.
 
 Để link trong email mở trang đặt lại mật khẩu của ứng dụng (có hai ô nhập mật khẩu), vào
 **Authentication → Templates → Password reset → Customize action URL** và đặt URL thành
@@ -133,7 +147,7 @@ Sau khi `OWNER_FIREBASE_UID` được cấu hình và bạn đăng nhập đúng
 `/admin` trên tên miền Cloud Run hoặc chọn **Quản trị demo** ở thanh bên. Trang này cho
 phép xem lượt dùng trong ngày, thay quota mặc định cho khách/tài khoản/toàn demo, đặt quota
 riêng cho tài khoản, reset lượt chat hoặc lượt tạo hội thoại của một tài khoản/khách, và xem
-30 thao tác quản trị gần nhất. Mọi thay đổi được lưu trong cùng Neon database với quota nên
+30 thao tác quản trị gần nhất. Mọi thay đổi được lưu trong cùng Cloud SQL database với quota nên
 có hiệu lực qua các revision Cloud Run. Ngày quota được tính theo UTC; reset không xóa chat
 hay tài liệu. Tài khoản owner được bảo vệ khỏi reset và quota riêng.
 
@@ -234,8 +248,9 @@ trò chuyện của khách trước. Nếu đã cấu hình Tavily, thử một 
 gcloud run services logs read agentic-assistant-demo --region asia-southeast1 --limit=50
 ```
 
-Không dán Neon URL hay API key vào log hoặc tin nhắn hỗ trợ.
+Không dán database URL hay API key vào log hoặc tin nhắn hỗ trợ.
 
 Container lắng nghe trên cổng `$PORT` do Cloud Run cung cấp. Hệ thống tệp trong container
-chỉ là tạm thời; chỉ dữ liệu cuộc trò chuyện demo và hạn mức được lưu ở Neon còn tồn tại
-khi Cloud Run thay thế instance.
+chỉ là tạm thời; cuộc trò chuyện, hạn mức, metadata tài liệu và văn bản đã trích xuất được lưu ở
+Cloud SQL nên còn tồn tại khi Cloud Run thay thế instance. File gốc tải lên và chỉ mục Chroma vẫn
+có thể mất khi instance khởi động lại hoặc deploy revision mới.

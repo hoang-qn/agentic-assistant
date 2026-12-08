@@ -70,7 +70,7 @@ DOCUMENTS: tuple[tuple[str, str, str, str], ...] = (
         "The demo runs on Cloud Run with one vCPU, four GiB of memory, maximum one instance, "
         "concurrency eight and a 300-second request timeout. Minimum instances is zero "
         "so the service can scale to zero between visits.",
-        "Postgres history lives in Neon. Container-local uploads and the Chroma index are "
+        "Postgres history lives in Cloud SQL. Container-local uploads and the Chroma index are "
         "ephemeral across restarts. The Gemini API key is injected through Secret Manager "
         "and must never appear in browser JavaScript.",
     ),
@@ -211,7 +211,7 @@ QUESTIONS: tuple[LabeledQuestion, ...] = (
         "concurrency eight",
         "single",
     ),
-    _q("history_database", "Where is conversation history stored?", "f:2", "Neon", "single"),
+    _q("history_database", "Where is conversation history stored?", "f:2", "Cloud SQL", "single"),
     _q(
         "key_storage",
         "How is the Gemini API key provided to the service?",
@@ -404,7 +404,7 @@ QUESTIONS: tuple[LabeledQuestion, ...] = (
         "citation_storage",
         "What is the citation cap and where is history stored?",
         "e:2 f:2",
-        "five cited sources|Neon",
+        "five cited sources|Cloud SQL",
         "multi",
         "holdout",
     ),
@@ -455,7 +455,7 @@ QUESTIONS: tuple[LabeledQuestion, ...] = (
         "claims_history",
         "What is the expense claim deadline and where is conversation history stored?",
         "d:2 f:2",
-        "ten calendar days|Neon",
+        "ten calendar days|Cloud SQL",
         "multi",
         "holdout",
     ),

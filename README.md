@@ -61,7 +61,7 @@ step.
 | Models | Gemini and OpenAI-compatible cloud providers |
 | Retrieval | Chroma, FastEmbed, BM25, RRF, multilingual reranking |
 | Documents | PyMuPDF, python-docx, PaddleOCR, Tesseract, Pillow, HEIC support |
-| Identity and persistence | Firebase Authentication, PostgreSQL/Neon for cloud conversation data; SQLite for local development |
+| Identity and persistence | Firebase Authentication, Cloud SQL for PostgreSQL for cloud conversations, quotas, and document metadata/text; SQLite for local development |
 | Deployment and automation | Docker, Google Cloud Run, GitHub Actions |
 
 Optional integrations are controlled by server configuration. The public demo intentionally enables
