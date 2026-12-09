@@ -12,7 +12,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --no-cache-dir uv
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-dev --no-install-project --extra paddle-ocr \
+RUN uv sync --frozen --no-dev --no-install-project --extra paddle-ocr --extra mcp \
     && uv pip install --python /app/.venv/bin/python --index-url \
       https://www.paddlepaddle.org.cn/packages/stable/cpu/ "paddlepaddle==3.2.0"
 COPY app/ ./app/

@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_refresh_token: SecretStr | None = None
+    google_drive_client_id: str | None = None
+    google_drive_client_secret: SecretStr | None = None
+    google_drive_refresh_token: SecretStr | None = None
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
     github_task_repo: str | None = None
@@ -106,7 +109,8 @@ class Settings(BaseSettings):
     @field_validator(
         "openai_api_key", "gemini_api_key", "tavily_api_key",
         "github_token", "google_access_token", "google_client_secret",
-        "google_refresh_token", "telegram_bot_token", "database_url", mode="before"
+        "google_refresh_token", "google_drive_client_secret",
+        "google_drive_refresh_token", "telegram_bot_token", "database_url", mode="before"
     )
     @classmethod
     def blank_api_key_is_missing(cls, value: object) -> object:
@@ -140,6 +144,16 @@ class Settings(BaseSettings):
             raise ValueError("Firebase login currently requires DEMO_MODE=true.")
         if self.rag_chunk_overlap >= self.rag_chunk_size:
             raise ValueError("RAG_CHUNK_OVERLAP must be smaller than RAG_CHUNK_SIZE.")
+        google_drive_oauth = (
+            self.google_drive_client_id,
+            self.google_drive_client_secret,
+            self.google_drive_refresh_token,
+        )
+        if any(google_drive_oauth) and not all(google_drive_oauth):
+            raise ValueError(
+                "GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, and "
+                "GOOGLE_DRIVE_REFRESH_TOKEN must be configured together."
+            )
         database_url = self.database_url.get_secret_value() if self.database_url else None
         if database_url is not None and not database_url.startswith(
             ("postgresql://", "postgres://")

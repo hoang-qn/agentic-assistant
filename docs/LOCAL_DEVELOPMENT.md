@@ -141,17 +141,23 @@ cho bộ dữ liệu đó, không đảm bảo chất lượng cho mọi ngườ
 
 ### MCP
 
-Cài extra MCP, sao chép `config/mcp_servers.example.json` thành `config/mcp_servers.json`, sau đó
-chỉ khai báo server và tool được phép dùng. File cấu hình thật bị Git ignore. Xem trạng thái kết
-nối và schema tại `GET /api/mcp/servers`. MCP tools chỉ được gọi nếu model/router chọn chúng; các
-tool ghi dữ liệu yêu cầu duyệt.
+Cài extra MCP, sao chép `config/mcp_servers.example.json` thành `config/mcp_servers.json`, rồi
+cấu hình các biến `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET` và
+`GOOGLE_DRIVE_REFRESH_TOKEN`. Có thể tạo refresh token trên máy local bằng
+`uv run python scripts/google_drive_oauth.py`; helper chỉ yêu cầu scope `drive.readonly` và lưu
+token vào `.secrets/google-drive-refresh-token`. File cấu hình thật bị Git ignore. Trong
+`DEMO_MODE`, chỉ Firebase owner (`OWNER_FIREBASE_UID`) được thấy/dùng Google Drive MCP;
+`GET /api/mcp/servers` cũng yêu cầu owner. App chỉ expose `search_files`, `read_file_content`,
+`get_file_metadata` và `list_recent_files`; parser từ chối config Drive có endpoint hoặc tool
+khác.
 
 ### Tài khoản Google, GitHub và Telegram
 
 - GitHub public lookup không cần token; `GITHUB_TOKEN` thêm quyền truy cập xác thực.
   `GITHUB_TASK_REPO=owner/repo` chọn repository cho thao tác issue.
 - Gmail/Calendar cần `GOOGLE_ACCESS_TOKEN` hoặc cả `GOOGLE_CLIENT_ID`,
-  `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` với OAuth scopes tương ứng.
+  `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` với OAuth scopes tương ứng. Drive MCP dùng bộ
+  credential riêng `GOOGLE_DRIVE_*`.
 - Telegram cần `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`.
 
 Lưu credentials trong `.env`; không commit chúng. Gửi email/tin nhắn, tạo lịch, thay đổi issue,

@@ -411,12 +411,16 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
             "global_daily_conversations": app_settings.demo_daily_conversations_total,
         }
 
+    def is_admin_user(request: Request) -> bool:
+        user = getattr(request.state, "auth_user", None)
+        return bool(
+            demo_store and user and app_settings.owner_firebase_uid
+            and user.get("uid") == app_settings.owner_firebase_uid
+        )
+
     def require_admin(request: Request) -> dict[str, Any]:
         user = getattr(request.state, "auth_user", None)
-        if (
-            not demo_store or not user or not app_settings.owner_firebase_uid
-            or user.get("uid") != app_settings.owner_firebase_uid
-        ):
+        if not is_admin_user(request):
             raise HTTPException(
                 status_code=403,
                 detail="Chỉ chủ dự án được dùng trang quản trị.",
@@ -559,9 +563,13 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                     if not secrets.compare_digest(supplied, session["csrf"]):
                         return JSONResponse({"detail": "Phiên thiếu mã bảo vệ."}, status_code=403)
             path = request.url.path
+            admin_mcp_list = (
+                path == "/api/mcp/servers" and request.method == "GET"
+                and is_admin_user(request)
+            )
             if (
                 path.startswith("/api/actions")
-                or path.startswith("/api/mcp/")
+                or (path.startswith("/api/mcp/") and not admin_mcp_list)
                 or (path.startswith("/api/memories") and request.method != "GET")
             ):
                 return JSONResponse(
@@ -798,9 +806,17 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
         ]
 
     @application.get("/api/mcp/servers", tags=["integrations"])
-    async def list_mcp_server_tools() -> list[dict[str, Any]]:
-        deny_public_demo()
+    async def list_mcp_server_tools(request: Request) -> list[dict[str, Any]]:
+        if demo_store:
+            require_admin(request)
         servers = load_mcp_servers(Path(app_settings.mcp_servers_file))
+        if demo_store:
+            servers = tuple(
+                server for server in servers
+                if server.admin_only and server.name == "google_drive"
+            )
+        elif any(server.admin_only for server in servers):
+            raise HTTPException(status_code=403, detail="Admin login is required for MCP.")
         async def describe(server):
             try:
                 return {"name": server.name, "transport": server.transport,
@@ -1331,6 +1347,7 @@ def create_app(settings: Settings | None = None, *, rag_index: RagIndex | None =
                     summarized_through_message_id=summary_through,
                     model_name=selected_model,
                     replace_last_turn=payload.retry_last,
+                    allow_admin_mcp=is_admin_user(request),
                     selected_document_ids=(
                         [item["id"] for item in attached_documents]
                         if attached_documents else None

@@ -6,8 +6,9 @@ file gốc. Cloud Tasks xử lý OCR và lập chỉ mục sau khi upload. Ngữ
 lịch sử đã lưu mỗi khi có yêu cầu. Bản demo có một sổ tay nhân sự giả lập được đóng gói trong image.
 Khách và tài khoản đều có thể chọn model Gemini và tải tối đa 5 tài liệu, mỗi tệp tối đa 10 MB.
 Tài liệu riêng được tách theo trình duyệt khách hoặc tài khoản đăng nhập; tài liệu mẫu chỉ đọc.
-Model cache nằm trên ổ tạm và có thể cần tải lại sau khi instance khởi động lại. Ghi nhớ, MCP và
-các hành động vẫn tắt trong demo.
+Model cache nằm trên ổ tạm và có thể cần tải lại sau khi instance khởi động lại. MCP Drive chỉ
+được bật cho tài khoản owner sau khi cấu hình OAuth; khách demo không được dùng MCP. Các thao tác
+ghi qua Drive không được đăng ký trong ứng dụng.
 
 Tài liệu hỗ trợ PDF, DOCX, TXT, Markdown và ảnh PNG/JPG/WEBP/TIFF/BMP/HEIC/HEIF. PDF có text được trích xuất
 trực tiếp; trang scan và ảnh được OCR bằng PaddleOCR PP-OCRv6 tiny tiếng Việt trên CPU, với
@@ -203,8 +204,86 @@ gcloud run services update agentic-assistant-demo \
 ```
 
 Nếu chưa có UID chủ, có thể bật ba biến `FIREBASE_*` trước, tạo tài khoản, rồi thêm
-`OWNER_FIREBASE_UID` bằng lệnh update tiếp theo. Bản demo vẫn khóa memory, MCP và action;
-file gốc được lưu trong bucket GCS riêng tư sau khi hoàn tất cấu hình deploy ở trên.
+`OWNER_FIREBASE_UID` bằng lệnh update tiếp theo. File gốc được lưu trong bucket GCS riêng tư sau
+khi hoàn tất cấu hình deploy ở trên.
+
+### Google Drive MCP chỉ đọc cho owner
+
+Drive MCP dùng OAuth riêng, tách khỏi token Gmail/Calendar. Ứng dụng chỉ nhận scope
+`drive.readonly`, chỉ đăng ký bốn tool đọc, khóa endpoint `/mcp/v1self`, và chỉ cho Firebase UID
+trong `OWNER_FIREBASE_UID` gọi MCP. Các tool ghi Drive không được nạp vào model.
+
+1. Bật Google Drive API và Drive MCP API trong cùng project:
+
+   ```bash
+   PROJECT_ID=agentic-assistant-demo
+   gcloud services enable drive.googleapis.com drivemcp.googleapis.com --project="$PROJECT_ID"
+   ```
+
+2. Trong Google Auth Platform, tạo OAuth client riêng cho AI agent. Chọn **Use this client for an
+   AI-powered agent** và thêm Authorized redirect URI
+   `http://localhost:8765/callback`. Thêm scope
+   `https://www.googleapis.com/auth/drive.readonly`; với app External ở trạng thái Testing, thêm
+   tài khoản owner vào Test users. Personal mode phù hợp nếu chỉ kết nối một tài khoản Google.
+   Google yêu cầu client Drive MCP được đánh dấu AI-powered agent và tài liệu tool xác nhận
+   `drive.readonly` là scope hợp lệ cho các thao tác đọc.
+
+3. Lấy Client ID và Client Secret từ OAuth client vừa tạo. Khi đăng nhập ở trình duyệt, chọn
+   đúng Google Account có Drive mà owner muốn ứng dụng đọc. Chạy helper ở máy cá nhân; trình duyệt
+   sẽ mở đăng nhập Google và helper lưu refresh token vào `.secrets/` với quyền file riêng tư:
+
+   ```bash
+   read -r 'GOOGLE_DRIVE_CLIENT_ID?OAuth Client ID: '
+   read -rs 'GOOGLE_DRIVE_CLIENT_SECRET?OAuth Client Secret: '; echo
+   export GOOGLE_DRIVE_CLIENT_ID GOOGLE_DRIVE_CLIENT_SECRET
+   uv run python scripts/google_drive_oauth.py
+   ```
+
+   Sau khi thấy thông báo token đã lưu, tạo secret từ các giá trị local. Không gửi hoặc commit
+   refresh token / client secret:
+
+   ```bash
+   printf %s "$GOOGLE_DRIVE_CLIENT_SECRET" > .secrets/google-drive-client-secret
+   chmod 600 .secrets/google-drive-client-secret
+   gcloud secrets create agentic-drive-client-secret --replication-policy=automatic \
+     --data-file=.secrets/google-drive-client-secret
+   gcloud secrets create agentic-drive-refresh-token --replication-policy=automatic \
+     --data-file=.secrets/google-drive-refresh-token
+   gcloud secrets create agentic-drive-mcp-config --replication-policy=automatic \
+     --data-file=config/mcp_servers.example.json
+   unset GOOGLE_DRIVE_CLIENT_SECRET
+   ```
+
+   Nếu một secret đã tồn tại, thay `gcloud secrets create` bằng
+   `gcloud secrets versions add SECRET_NAME --data-file=...`.
+
+4. Cho runtime service account đọc ba secret, rồi gắn chúng vào Cloud Run. Client ID không phải
+   secret nên được đặt làm env var; client secret và refresh token lấy từ Secret Manager. MCP
+   config được mount thành file vì file này bị loại khỏi image và Git:
+
+   ```bash
+   PROJECT_ID=agentic-assistant-demo
+   RUNTIME_SA="agentic-demo@$PROJECT_ID.iam.gserviceaccount.com"
+   for SECRET in agentic-drive-client-secret agentic-drive-refresh-token agentic-drive-mcp-config; do
+     gcloud secrets add-iam-policy-binding "$SECRET" \
+       --project="$PROJECT_ID" \
+       --member="serviceAccount:$RUNTIME_SA" \
+       --role=roles/secretmanager.secretAccessor
+   done
+
+   gcloud run services update agentic-assistant-demo \
+     --project="$PROJECT_ID" --region=asia-southeast1 \
+     --update-env-vars="GOOGLE_DRIVE_CLIENT_ID=$GOOGLE_DRIVE_CLIENT_ID,MCP_SERVERS_FILE=/secrets/google-drive-mcp.json" \
+     --update-secrets="GOOGLE_DRIVE_CLIENT_SECRET=agentic-drive-client-secret:latest,GOOGLE_DRIVE_REFRESH_TOKEN=agentic-drive-refresh-token:latest,/secrets/google-drive-mcp.json=agentic-drive-mcp-config:latest"
+   unset GOOGLE_DRIVE_CLIENT_ID
+   ```
+
+   Sau khi deploy source code mới, đăng nhập bằng owner rồi dùng chat như “tìm file hợp đồng
+   trong Drive” hoặc “đọc nội dung file …”. Mở `/api/mcp/servers` khi đăng nhập owner để xem
+   trạng thái kết nối. Token do Google cấp có thể hết hạn hoặc bị thu hồi; nếu OAuth app External
+   vẫn ở trạng thái Testing, Google giới hạn refresh token còn 7 ngày.
+
+   Nội dung Drive mà owner yêu cầu đọc sẽ được gửi vào model Gemini đang chọn để tạo câu trả lời.
 
 ### Trang quản trị demo
 

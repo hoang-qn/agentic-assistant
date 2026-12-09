@@ -13,6 +13,7 @@ from threading import RLock
 from urllib.parse import urlsplit
 
 from langchain_core.tools import StructuredTool
+from pydantic import BaseModel, Field
 
 from app.observability import log_event
 
@@ -21,9 +22,73 @@ logger = logging.getLogger("agentic_assistant.mcp")
 MAX_MCP_CONFIG_BYTES = 64_000
 MAX_MCP_TOOLS_PER_SERVER = 30
 MAX_MCP_SCHEMA_BYTES = 8_000
+GOOGLE_DRIVE_READ_ONLY_TOOLS = frozenset({
+    "get_file_metadata",
+    "list_recent_files",
+    "read_file_content",
+    "search_files",
+})
 _DISCOVERY_CACHE_TTL_SECONDS = 15
-_adapted_tool_cache: dict[tuple[str, int, int], tuple[float, tuple[StructuredTool, ...]]] = {}
+DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
+DRIVE_FOLDER_PAGE_SIZE = 100
+DRIVE_FOLDER_MAX_PAGES = 10
+_adapted_tool_cache: dict[tuple, tuple[float, tuple[StructuredTool, ...]]] = {}
 _adapted_tool_cache_lock = RLock()
+
+
+class GoogleDriveFolderListArguments(BaseModel):
+    """Options for a paginated inventory of accessible Drive folders."""
+
+    include_nested: bool = Field(
+        default=True,
+        description=(
+            "Include folders at every depth. Set false to list only folders directly "
+            "inside My Drive."
+        ),
+    )
+    max_folders: int = Field(
+        default=500,
+        ge=1,
+        le=1000,
+        description="Maximum folder records to return in this call.",
+    )
+    page_token: str | None = Field(
+        default=None,
+        description=(
+            "Continue from next_page_token returned by a prior incomplete listing."
+        ),
+    )
+
+
+class GoogleDriveFileListArguments(BaseModel):
+    """Options for a paginated inventory of accessible Drive files."""
+
+    folder_id: str | None = Field(
+        default=None,
+        description=(
+            "Optional Drive folder ID. Lists files directly inside that folder; "
+            "use include_nested to include descendants."
+        ),
+    )
+    include_nested: bool = Field(
+        default=False,
+        description=(
+            "When folder_id is set, include files under all nested subfolders. "
+            "By default only direct children are listed."
+        ),
+    )
+    max_files: int = Field(
+        default=500,
+        ge=1,
+        le=1000,
+        description="Maximum file records to return in this call.",
+    )
+    page_token: str | None = Field(
+        default=None,
+        description=(
+            "Continue from next_page_token returned by a prior incomplete listing."
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -38,6 +103,8 @@ class MCPServerConfig:
     timeout_seconds: float = 15
     env: dict[str, str] = field(default_factory=dict)
     headers: dict[str, str] = field(default_factory=dict)
+    auth_provider: str = "none"
+    admin_only: bool = False
 
 
 def load_mcp_servers(path: Path) -> tuple[MCPServerConfig, ...]:
@@ -66,6 +133,12 @@ def load_mcp_servers(path: Path) -> tuple[MCPServerConfig, ...]:
                 or not set(read_only).issubset(set(allowed))):
             raise ValueError("Invalid MCP server metadata or tool allowlist.")
         command, args, url = "", (), ""
+        auth_provider = item.get("auth_provider", "none")
+        admin_only = item.get("admin_only", False)
+        if auth_provider not in {"none", "google_drive_oauth"} or not isinstance(
+            admin_only, bool
+        ):
+            raise ValueError("Invalid MCP authentication or access metadata.")
         if transport == "stdio":
             command = item.get("command", "")
             arguments = item.get("args", [])
@@ -92,9 +165,17 @@ def load_mcp_servers(path: Path) -> tuple[MCPServerConfig, ...]:
                            for key, item_value in value.items())
                    for value in (env, headers)):
             raise ValueError("MCP env and headers must be small string maps.")
+        if name == "google_drive" or auth_provider == "google_drive_oauth":
+            if (auth_provider != "google_drive_oauth" or transport != "http"
+                    or not admin_only
+                    or url != "https://drivemcp.googleapis.com/mcp/v1self"
+                    or not set(allowed).issubset(GOOGLE_DRIVE_READ_ONLY_TOOLS)
+                    or set(read_only) != set(allowed)
+                    or any(key.lower() == "authorization" for key in headers)):
+                raise ValueError("Google Drive MCP must use the admin-only read-only endpoint.")
         servers.append(MCPServerConfig(name, transport, frozenset(allowed),
                                        frozenset(read_only), command, args, url, timeout,
-                                       env, headers))
+                                       env, headers, auth_provider, admin_only))
     if len({server.name for server in servers}) != len(servers):
         raise ValueError("MCP server names must be unique.")
     return tuple(servers)
@@ -116,8 +197,13 @@ async def _with_client(server: MCPServerConfig, operation):
                 return await operation(client)
         import httpx2
 
+        headers = dict(server.headers)
+        if server.auth_provider == "google_drive_oauth":
+            from app.integrations import get_google_drive_access_token
+
+            headers["Authorization"] = f"Bearer {await get_google_drive_access_token()}"
         async with httpx2.AsyncClient(
-            headers=server.headers, timeout=server.timeout_seconds
+            headers=headers, timeout=server.timeout_seconds
         ) as http_client:
             transport = streamable_http_client(server.url, http_client=http_client)
             async with Client(transport) as client:
@@ -178,7 +264,256 @@ async def execute_tool(server: MCPServerConfig, name: str, arguments: dict) -> s
     return await _with_client(server, execute)
 
 
-async def agent_mcp_tools(path: Path) -> list[StructuredTool]:
+def _drive_search_page_payload(result) -> dict:
+    if result.is_error:
+        raise RuntimeError("Google Drive MCP folder search failed.")
+    payload = result.structured_content
+    if payload is None:
+        for block in result.content:
+            text = getattr(block, "text", None)
+            if not isinstance(text, str):
+                continue
+            try:
+                payload = json.loads(text)
+                break
+            except json.JSONDecodeError:
+                continue
+    if isinstance(payload, dict) and "files" not in payload:
+        payload = payload.get("result", payload.get("data", payload))
+    if not isinstance(payload, dict) or not isinstance(payload.get("files"), list):
+        raise RuntimeError("Google Drive MCP returned an invalid folder search result.")
+    return payload
+
+
+async def _list_google_drive_folders(
+    server: MCPServerConfig,
+    *,
+    include_nested: bool,
+    max_folders: int,
+    page_token: str | None,
+) -> str:
+    if "search_files" not in server.allowed_tools:
+        raise PermissionError("Google Drive folder search is not in the server allowlist.")
+
+    query = f"mimeType = '{DRIVE_FOLDER_MIME_TYPE}'"
+    if not include_nested:
+        query += " and parentId = 'root'"
+
+    async def list_pages(client):
+        folders: list[dict[str, str]] = []
+        seen_ids: set[str] = set()
+        seen_tokens: set[str] = set()
+        cursor = page_token
+        pages_read = 0
+        while pages_read < DRIVE_FOLDER_MAX_PAGES and len(folders) < max_folders:
+            remaining = max_folders - len(folders)
+            arguments = {
+                "query": query,
+                "pageSize": min(DRIVE_FOLDER_PAGE_SIZE, remaining),
+                "excludeContentSnippets": True,
+            }
+            if cursor:
+                arguments["pageToken"] = cursor
+            result = await client.call_tool("search_files", arguments)
+            payload = _drive_search_page_payload(result)
+            pages_read += 1
+            for item in payload["files"]:
+                if not isinstance(item, dict):
+                    continue
+                folder_id = item.get("id")
+                title = item.get("title")
+                if (not isinstance(folder_id, str) or not folder_id
+                        or folder_id in seen_ids or not isinstance(title, str)):
+                    continue
+                seen_ids.add(folder_id)
+                folder = {"id": folder_id, "name": title}
+                parent_id = item.get("parentId")
+                if isinstance(parent_id, str) and parent_id:
+                    folder["parent_id"] = parent_id
+                folders.append(folder)
+
+            next_token = payload.get("nextPageToken")
+            if not isinstance(next_token, str) or not next_token:
+                cursor = None
+                break
+            if next_token == cursor or next_token in seen_tokens:
+                cursor = next_token
+                break
+            seen_tokens.add(next_token)
+            cursor = next_token
+
+        complete = cursor is None
+        return json.dumps(
+            {
+                "ok": True,
+                "folders": folders,
+                "count": len(folders),
+                "complete": complete,
+                "next_page_token": None if complete else cursor,
+                "message": (
+                    "All matching Drive folders were retrieved."
+                    if complete
+                    else "More folders remain; continue with next_page_token."
+                ),
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+
+    return await _with_client(server, list_pages)
+
+
+async def _list_google_drive_files(
+    server: MCPServerConfig,
+    *,
+    folder_id: str | None,
+    include_nested: bool,
+    max_files: int,
+    page_token: str | None,
+) -> str:
+    if "search_files" not in server.allowed_tools:
+        raise PermissionError("Google Drive file search is not in the server allowlist.")
+
+    query = f"mimeType != '{DRIVE_FOLDER_MIME_TYPE}'"
+    if folder_id:
+        escaped_folder_id = folder_id.replace("\\", "\\\\").replace("'", "\\'")
+        if include_nested:
+            query += f" and '{escaped_folder_id}' in ancestors"
+        else:
+            query += f" and parentId = '{escaped_folder_id}'"
+
+    async def list_pages(client):
+        files: list[dict[str, str]] = []
+        seen_ids: set[str] = set()
+        seen_tokens: set[str] = set()
+        cursor = page_token
+        pages_read = 0
+        while pages_read < DRIVE_FOLDER_MAX_PAGES and len(files) < max_files:
+            remaining = max_files - len(files)
+            arguments = {
+                "query": query,
+                "pageSize": min(DRIVE_FOLDER_PAGE_SIZE, remaining),
+                "excludeContentSnippets": True,
+            }
+            if cursor:
+                arguments["pageToken"] = cursor
+            result = await client.call_tool("search_files", arguments)
+            payload = _drive_search_page_payload(result)
+            pages_read += 1
+            for item in payload["files"]:
+                if not isinstance(item, dict):
+                    continue
+                file_id = item.get("id")
+                title = item.get("title")
+                mime_type = item.get("mimeType")
+                if (not isinstance(file_id, str) or not file_id
+                        or file_id in seen_ids or not isinstance(title, str)
+                        or mime_type == DRIVE_FOLDER_MIME_TYPE):
+                    continue
+                seen_ids.add(file_id)
+                file_record = {"id": file_id, "name": title}
+                for source_key, target_key in (
+                    ("parentId", "parent_id"),
+                    ("mimeType", "mime_type"),
+                    ("fileSize", "size_bytes"),
+                    ("modifiedTime", "modified_time"),
+                    ("viewUrl", "url"),
+                ):
+                    value = item.get(source_key)
+                    if isinstance(value, str) and value:
+                        file_record[target_key] = value
+                files.append(file_record)
+
+            next_token = payload.get("nextPageToken")
+            if not isinstance(next_token, str) or not next_token:
+                cursor = None
+                break
+            if next_token == cursor or next_token in seen_tokens:
+                cursor = next_token
+                break
+            seen_tokens.add(next_token)
+            cursor = next_token
+
+        complete = cursor is None
+        return json.dumps(
+            {
+                "ok": True,
+                "files": files,
+                "count": len(files),
+                "complete": complete,
+                "next_page_token": None if complete else cursor,
+                "message": (
+                    "All matching Drive files were retrieved."
+                    if complete
+                    else "More files remain; continue with next_page_token."
+                ),
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+
+    return await _with_client(server, list_pages)
+
+
+def _google_drive_folder_tool(server: MCPServerConfig) -> StructuredTool:
+    async def list_drive_folders(
+        include_nested: bool = True,
+        max_folders: int = 500,
+        page_token: str | None = None,
+    ) -> str:
+        return await _list_google_drive_folders(
+            server,
+            include_nested=include_nested,
+            max_folders=max_folders,
+            page_token=page_token,
+        )
+
+    return StructuredTool.from_function(
+        coroutine=list_drive_folders,
+        name="mcp_google_drive_list_folders",
+        description=(
+            "List Google Drive folders rather than perform a relevance search. "
+            "Automatically follows pagination for up to 10 pages. Use for folder "
+            "inventory requests; if complete is false, continue with next_page_token."
+        ),
+        args_schema=GoogleDriveFolderListArguments,
+    )
+
+
+def _google_drive_file_tool(server: MCPServerConfig) -> StructuredTool:
+    async def list_drive_files(
+        folder_id: str | None = None,
+        include_nested: bool = False,
+        max_files: int = 500,
+        page_token: str | None = None,
+    ) -> str:
+        return await _list_google_drive_files(
+            server,
+            folder_id=folder_id,
+            include_nested=include_nested,
+            max_files=max_files,
+            page_token=page_token,
+        )
+
+    return StructuredTool.from_function(
+        coroutine=list_drive_files,
+        name="mcp_google_drive_list_files",
+        description=(
+            "List Google Drive files rather than perform a relevance search. "
+            "Lists all accessible files when folder_id is omitted; when supplied, "
+            "lists direct children or descendants. Automatically follows pagination "
+            "for up to 10 pages. If complete is false, continue with next_page_token."
+        ),
+        args_schema=GoogleDriveFileListArguments,
+    )
+
+
+async def agent_mcp_tools(
+    path: Path,
+    *,
+    allow_admin: bool = False,
+    server_names: frozenset[str] | None = None,
+) -> list[StructuredTool]:
     """Build allowed tools, caching discovery briefly while reconnecting per call."""
 
     try:
@@ -186,7 +521,10 @@ async def agent_mcp_tools(path: Path) -> list[StructuredTool]:
         stat = resolved_path.stat()
     except FileNotFoundError:
         return []
-    cache_key = (str(resolved_path), stat.st_mtime_ns, stat.st_size)
+    cache_key = (
+        str(resolved_path), stat.st_mtime_ns, stat.st_size, allow_admin,
+        tuple(sorted(server_names)) if server_names is not None else None,
+    )
     now = time.monotonic()
     with _adapted_tool_cache_lock:
         cached = _adapted_tool_cache.get(cache_key)
@@ -208,6 +546,10 @@ async def agent_mcp_tools(path: Path) -> list[StructuredTool]:
     adapted = []
     seen_names = set()
     for server in servers:
+        if (server.admin_only and not allow_admin) or (
+            server_names is not None and server.name not in server_names
+        ):
+            continue
         try:
             definitions = await discover_tools(server)
         except Exception as error:
@@ -241,6 +583,11 @@ async def agent_mcp_tools(path: Path) -> list[StructuredTool]:
                 description=f"{server.name}: {definition['description']}",
                 args_schema=definition["input_schema"],
             ))
+        if (server.name == "google_drive"
+                and "search_files" in server.allowed_tools
+                and "search_files" in server.read_only_tools):
+            adapted.append(_google_drive_folder_tool(server))
+            adapted.append(_google_drive_file_tool(server))
     with _adapted_tool_cache_lock:
         _adapted_tool_cache.clear()
         _adapted_tool_cache[cache_key] = (now, tuple(adapted))

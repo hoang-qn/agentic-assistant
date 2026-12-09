@@ -93,8 +93,9 @@ lời chỉ chính xác trong phạm vi dữ liệu tìm được tại thời �
 - Câu hỏi và đoạn tài liệu được chọn làm bằng chứng có thể được gửi tới nhà cung cấp model
   để tạo câu trả lời. Tra cứu web sử dụng dịch vụ tìm kiếm bên ngoài. Không nhập mật khẩu,
   khóa API, dữ liệu thanh toán hoặc thông tin nhạy cảm.
-- Bản demo công khai không bật ghi nhớ dài hạn, điều khiển trình duyệt, MCP hay các hành
-  động gửi email/lịch/tác vụ.
+- Khách dùng thử không có quyền MCP. Sau khi owner cấu hình Google Drive MCP, chỉ tài khoản
+  owner mới được tìm và đọc file Drive; nội dung được chọn sẽ được gửi tới model Gemini để trả lời.
+  Bản demo không cung cấp MCP có thao tác ghi.
 
 ## Công nghệ ở mức tổng quan
 

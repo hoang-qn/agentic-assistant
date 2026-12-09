@@ -137,6 +137,39 @@ async def get_google_access_token(settings: Settings | None = None) -> str:
     raise RuntimeError("Google OAuth credentials are not configured.")
 
 
+_google_drive_token_cache: dict[int, tuple[str, float]] = {}
+
+
+async def get_google_drive_access_token(settings: Settings | None = None) -> str:
+    """Refresh a Drive-scoped OAuth token kept separate from Gmail/Calendar OAuth."""
+
+    settings = settings or get_settings()
+    cached = _google_drive_token_cache.get(id(settings))
+    if cached and cached[1] > time.monotonic() + 60:
+        return cached[0]
+    if not all((settings.google_drive_client_id, settings.google_drive_client_secret,
+                settings.google_drive_refresh_token)):
+        raise RuntimeError("Google Drive OAuth credentials are not configured.")
+    async with httpx.AsyncClient(timeout=settings.tool_timeout_seconds) as client:
+        response = await client.post("https://oauth2.googleapis.com/token", data={
+            "client_id": settings.google_drive_client_id,
+            "client_secret": settings.google_drive_client_secret.get_secret_value(),
+            "refresh_token": settings.google_drive_refresh_token.get_secret_value(),
+            "grant_type": "refresh_token",
+        })
+        response.raise_for_status()
+        data = response.json()
+    token = data.get("access_token")
+    if not isinstance(token, str) or not token:
+        raise RuntimeError("Google Drive OAuth refresh returned no access token.")
+    try:
+        expires_in = max(60, int(data.get("expires_in", 3600)))
+    except (TypeError, ValueError):
+        expires_in = 3600
+    _google_drive_token_cache[id(settings)] = (token, time.monotonic() + expires_in)
+    return token
+
+
 class GithubSearchArgs(BaseModel):
     kind: Literal["repositories", "issues"]
     query: str = Field(min_length=2, max_length=200)

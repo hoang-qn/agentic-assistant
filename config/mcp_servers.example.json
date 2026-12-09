@@ -1,17 +1,22 @@
 [
   {
-    "name": "local_example",
-    "transport": "stdio",
-    "command": "python",
-    "args": ["path/to/server.py"],
-    "allowed_tools": ["search"],
-    "read_only_tools": ["search"]
-  },
-  {
-    "name": "remote_example",
+    "name": "google_drive",
     "transport": "http",
-    "url": "https://your-server.example/mcp",
-    "allowed_tools": ["search"],
-    "read_only_tools": ["search"]
+    "url": "https://drivemcp.googleapis.com/mcp/v1self",
+    "auth_provider": "google_drive_oauth",
+    "admin_only": true,
+    "timeout_seconds": 30,
+    "allowed_tools": [
+      "search_files",
+      "read_file_content",
+      "get_file_metadata",
+      "list_recent_files"
+    ],
+    "read_only_tools": [
+      "search_files",
+      "read_file_content",
+      "get_file_metadata",
+      "list_recent_files"
+    ]
   }
 ]
